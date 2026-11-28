@@ -81,6 +81,7 @@ function profilePage(station, links) {
         <ul class="project-source-links">
           <li><a href="${html(links.explorer)}" rel="noopener noreferrer">View mint on Solscan</a></li>
           <li><a href="${html(links.lens)}" rel="noopener noreferrer">Inspect in Dossier Lens</a></li>
+          ${links.swap ? '<li><a href="' + html(links.swap) + '">Check a quote in Galactic Swap</a></li>' : ''}
           <li><a href="${html(links.evidence)}" rel="noopener noreferrer">${host ? 'Read published lock records' : 'Read project-published evidence'}</a></li>
         </ul>
         ${host ? '' : `<p class="project-review">Listing reviewed <time datetime="${html(station.review.date)}">${html(station.review.date)}</time></p>`}

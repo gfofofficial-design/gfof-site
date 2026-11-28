@@ -1,8 +1,22 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createSwapCatalog} from '../assets/federation/swap/catalog-core.mjs';
 import {parseDecimalUnits,formatDecimalUnits} from '../assets/federation/swap/decimal-units.mjs';
-import {SWAP_CATALOG,SOL,GFOF,QUOTE_PAIRS} from '../assets/federation/swap/token-registry.mjs';
+import {SWAP_CATALOG,SOL,GFOF,USDC,QUOTE_PAIRS,quoteLinkForMint,quotePairFromSearch} from '../assets/federation/swap/token-registry.mjs';
 const flags=()=>({research:true,quote:true,trade:false});
+test('handoff links use exact reviewed mints without carrying an address, balance or amount',()=>{
+ for(const mint of [SOL.mint,GFOF.mint,USDC.mint]){
+  const url=new URL(quoteLinkForMint(mint),'https://example.test');
+  assert.equal(url.pathname,'/swap');
+  assert.deepEqual([...url.searchParams.keys()],['inputMint','outputMint']);
+  assert.equal(quotePairFromSearch(url.search).state,'selected');
+ }
+ assert.equal(quoteLinkForMint('11111111111111111111111111111111'),null);
+ for(const search of ['?inputMint='+SOL.mint,'?outputMint='+GFOF.mint,
+  '?inputMint='+SOL.mint+'&inputMint='+SOL.mint+'&outputMint='+GFOF.mint,
+  '?inputMint='+SOL.mint+'&outputMint=unknown']){
+  assert.equal(quotePairFromSearch(search).state,'invalid');
+ }
+});
 function setup(){
  const data={chains:[{id:'test-a',name:'Synthetic chain A',adapterId:'a'}],tokens:[{id:'a/one',chainId:'test-a',kind:'token',reference:'ref-1',symbol:'SAME',name:'One',decimals:18,capabilities:flags()},{id:'a/two',chainId:'test-a',kind:'token',reference:'ref-2',symbol:'SAME',name:'Two',decimals:0,capabilities:flags()}],routes:[{id:'a/one-to-two',inputId:'a/one',outputId:'a/two',providerId:'p',capabilities:flags()}]};
  const adapters={chainAdapters:{a:{chainId:'test-a',validateAsset:t=>/^ref-\d+$/.test(t.reference),canonicalReference:t=>t.reference}},providerAdapters:{p:{chainIds:['test-a'],buildQuoteRequest:r=>({synthetic:true,input:r.input.reference,amount:r.amount})}}};

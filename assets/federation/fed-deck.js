@@ -8,6 +8,7 @@
  const exampleButton = document.getElementById('wallet-example');
  const walletEvidence=document.getElementById('wallet-read-evidence');
  const solMint = 'So11111111111111111111111111111111111111112';
+ const quoteTools = import('./swap/token-registry.mjs').catch(() => null);
  // Illustrative quantities and prices only. There is no address, source slot
  // or observation time, so the example cannot enter live evidence or history.
  const usdcMint = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
@@ -169,6 +170,23 @@
    if (!(quantity > 0)) continue;
    if (value === null) unpriced.push(asset);
    else priced.push({ ...asset, value });
+  }
+  if (!illustrative) {
+   const readSequence = sequence;
+   const renderedRows = [...rows.children];
+   void quoteTools.then(tools => {
+    if (!tools || readSequence !== sequence) return;
+    assets.forEach((asset, index) => {
+     const href = tools.quoteLinkForMint(asset.mint);
+     if (!href) return;
+     const link = document.createElement('a');
+     link.className = 'wallet-quote-link';
+     link.href = href;
+     link.textContent = 'Check quote';
+     link.setAttribute('aria-label', 'Check a quote for the reviewed token mint ' + asset.mint);
+     renderedRows[index].firstChild.append(link);
+    });
+   });
   }
   const missing = unpriced.length;
   const total = priced.reduce((sum, asset) => sum + asset.value, 0);

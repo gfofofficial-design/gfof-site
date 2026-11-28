@@ -12,6 +12,15 @@ const partner = () => ({
   review:{consent:'confirmed',identity:'confirmed',publication:'approved',date:'2026-10-16',reference:'ALLIANCE-FIXTURE-0001'},
 });
 
+test('project quote links require a reviewed mint independently of project publication', () => {
+  const host = new URL(stationLinks(HOST_STATION).swap,'https://example.test');
+  assert.equal(host.searchParams.get('outputMint'),HOST_STATION.mint);
+  const other=partner();
+  other.mint='11111111111111111111111111111111';
+  assert.equal(approvedPartner(other),true);
+  assert.equal(stationLinks(other).swap,null);
+});
+
 function fixture(href='https://preview.example/alliance') {
   const nodes = new Map(), visits = [];
   class Element {

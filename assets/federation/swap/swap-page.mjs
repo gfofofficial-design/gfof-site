@@ -1,6 +1,6 @@
 import {createWalletPreview} from './wallet-preview.mjs';
 import {checkSolBudget, createQuoteController, pairFor, QUOTE_MAX_AGE_MS} from './quote-core.mjs';
-import {QUOTE_PAIRS,QUOTE_TOKENS,SOL} from './token-registry.mjs';
+import {QUOTE_PAIRS,QUOTE_TOKENS,SOL,quotePairFromSearch} from './token-registry.mjs';
 
 const MESSAGES = Object.freeze({idle: 'No quote requested. Trading is closed; wallet address preview is optional.',
   loading: 'Checking an indicative quote with Jupiter. No wallet or transaction is involved.',
@@ -26,6 +26,12 @@ export function mountSwapPage(doc, options = {}) {
     const select=$(id),previous=select.value;select.replaceChildren();
     for(const token of QUOTE_TOKENS){const option=doc.createElement('option');option.value=token.id;option.textContent=token.symbol+' · '+token.name;select.append(option);}
     if(QUOTE_TOKENS.some(t=>t.id===previous))select.value=previous;
+  }
+  const handoff = quotePairFromSearch(options.search ?? doc.defaultView?.location?.search ?? '');
+  if (handoff.state === 'selected') {
+    $('swap-from').value = handoff.pair.input.id;
+    $('swap-to').value = handoff.pair.output.id;
+    $('swap-amount').value = '';
   }
   let disposed = false;
   const check = $('swap-check'), cancel = $('swap-cancel'), result = $('swap-result');
@@ -196,6 +202,10 @@ export function mountSwapPage(doc, options = {}) {
   const onWalletDisconnect = () => void walletPreview?.disconnect();
   const onEdit = () => { controller.invalidate(); renderBudget(); };
   const onPairChange = () => {
+    if ($('swap-handoff-note')) {
+      $('swap-handoff-note').hidden = true;
+      $('swap-handoff-note').textContent = '';
+    }
     controller.invalidate(); $('swap-amount').value = '';
     renderBudget();
     if (!updateLabels()) { controller.invalidate('invalidPair'); return; }
@@ -290,6 +300,15 @@ export function mountSwapPage(doc, options = {}) {
   if (doc.defaultView) bindings.push([doc.defaultView, 'pagehide', onVisibility], [doc.defaultView, 'pageshow', onVisibility]);
   bindings.forEach(([node, event, handler]) => node.addEventListener(event, handler));
   updateLabels();
+  const handoffNote = $('swap-handoff-note');
+  if (handoffNote && handoff.state === 'selected') {
+    handoffNote.hidden = false;
+    handoffNote.textContent = handoff.pair.input.symbol + ' → ' + handoff.pair.output.symbol +
+      ' selected from the link. Enter an amount, then choose Check indicative quote.';
+  } else if (handoffNote && handoff.state === 'invalid') {
+    handoffNote.hidden = false;
+    handoffNote.textContent = 'The linked token pair is unavailable in this preview. Choose tokens from the reviewed list.';
+  }
   if (budgetPanel && budgetInput) {
     renderBudget();
     budgetPanel.hidden = false;

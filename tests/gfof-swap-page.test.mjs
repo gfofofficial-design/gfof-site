@@ -49,6 +49,24 @@ test('page initialization enables quote checks only and requests nothing', () =>
   assert.match(f.get('swap-message').textContent, /Trading is closed/); f.api.dispose();
 });
 
+test('the tool handoff preselects only an explicit reviewed pair and waits for user input', () => {
+  const search = '?inputMint='+SOL.mint+'&outputMint='+USDC.mint+'&amount=999&taker=untrusted';
+  const f = fixture(async () => good(), undefined, {search});
+  assert.equal(f.get('swap-from').value,'SOL');
+  assert.equal(f.get('swap-to').value,'USDC');
+  assert.equal(f.get('swap-amount').value,'');
+  assert.match(f.get('swap-handoff-note').textContent,/SOL → USDC selected from the link/);
+  f.doc.defaultView.emit('pageshow');
+  assert.equal(f.get('swap-handoff-note').hidden,false);
+  assert.equal(f.get('swap-research').getAttribute('href'),'https://dossiertrack.co/token-structure?mint='+USDC.mint);
+  assert.equal(f.calls.length,0);
+  f.api.dispose();
+  const invalid = fixture(async () => good(), undefined, {search:'?outputMint=unreviewed'});
+  assert.match(invalid.get('swap-handoff-note').textContent,/linked token pair is unavailable/);
+  assert.equal(invalid.calls.length,0);
+  invalid.api.dispose();
+});
+
 test('copying a quote includes exact mints, missing costs and receipt time without another request', async () => {
   const writes = [];
   const f = fixture(async () => good(), undefined, {clipboard:{async writeText(text) { writes.push(text); }}});
