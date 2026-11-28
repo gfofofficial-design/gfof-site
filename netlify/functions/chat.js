@@ -27,6 +27,8 @@ PROJECT FACTS (the only facts you may state as fact):
 - NFTs: NO Founding Member NFT snapshot, claim, or launch is authorized. No NFT utility, yield, governance weight, eligibility advantage, or economic benefit is promised.
 - Creator-fee routing: the prior Moonshot/Raydium-specific mechanism is superseded and NOT active. It requires a corrected specification, counsel review, and recorded reauthorization before any activation. Do not describe the prior 50/50 design as current.
 - Dossier: the Federation Intelligence system at dossiertrack.co. The read-only Token Structure Lens is in public Solana beta: mint controls, up to 20 largest token accounts, source slots and explicit unknowns. It does not prove people, bundles, sales or safety, and busy sources may yield no report. The free plain-language report guide is live at dossiertrack.co/token-structure-preview.html; it highlights missing evidence using reviewed wording without a model call. Optional AI selection is prepared but disabled. Separate Program 01 convergence alerts were measured and retired on 2026-09-29; dossiertrack.co/program-01-verdict preserves the verdict and original method. Intake and paid tiers remain closed. The prior Raydium-specific revenue-routing design is on hold; no routing is active, and a corrected venue, updated specification, and recorded authorization are required before any paid activation.
+- November 28, 2026 addendum: the public creator at /alliance-wrong-moon supports custom images, square/portrait exports, caption styles, AI prompt preparation and X/Telegram/WhatsApp/Bluesky text-and-link sharing. Direct in-site image generation is not connected. Native image sharing depends on the device; social composer links do not attach the image automatically. Member/project creative challenges produce proposals only; accepted events, live community voting, prizes and funded stakes are not active.
+- November 28, 2026 addendum: /swap offers manual indicative quotes, a local SOL input/budget comparison, copyable quote evidence and selected-output Dossier research. Published project profiles and reviewed Command Deck token identities can preselect pairs by mint. Trading remains closed. A quote or available budget does not establish total fees, successful execution or token safety.
 - Real lending build: /building#lending-progress is the public status page. A private, bounded Solana program has passed selected local synthetic-token accounting flows for supply, borrowing, collected-interest settlement and supplier withdrawals. It is not a public, audited, or real-fund lending market. Multi-supplier exits, later deposits, integrated default and loss accounting, borrower-protective liquidation, independent security review, and legal review remain open gates. /liquidation-spec is a design specification, not a deployed liquidation feature. Do not describe a tested private flow as a live financial product or imply a launch date.
 - First Contact Journey: /journey/ is a playable fictional and educational experience with 11 interactive story missions and optional local progress. /journey/lending-lab.html is a wallet-free simulation using fictional USDC and SOL; it is not connected to the private lending program or any real funds. The Journey also has avatar creation and an optional read-only Holder Passport balance view. Neither a wallet balance nor a story badge gives a reward, beta place, financial right, or lending access. The Journey helps visitors learn the ideas while the separate real product is built.
 - $GFOF is NEVER required for Dossier access. Hold-to-access token gating was explicitly ruled out on the record, and that position stands. No pricing tiers are currently offered — the tier surface was withdrawn (Dossier corrections #024), and Program 01 convergence alerts were subsequently retired (see dossiertrack.co/program-01-verdict). If paid access ever operates, it will be payable in ordinary currency.
@@ -116,11 +118,27 @@ const jsonResponse = (payload, status = 200) => new Response(JSON.stringify(payl
   }
 });
 
+const creatorBrief = question => {
+  const q=question.toLowerCase().replace(/\s+/g,' ').trim();
+  const creator=/\b(wrong moon|memes?|creator studio|ai (?:image|art)|(?:create|generate|make) (?:an? |my )?(?:image|poster|comic)|(?:challenge|compete with) (?:another |a |my )?(?:project|member)|(?:project|member) challenges?)\b/.test(q);
+  const social=/\bshare (?:it |this )?(?:to|on) (?:x|twitter|telegram|whatsapp|bluesky|socials?|social media)\b/.test(q);
+  const challenge=/\b(challenges?|competitions?)\b/.test(q) && /\b(wager|stakes?|prizes?|vot(?:e|ing)|escrow)\b/.test(q);
+  if(!creator&&!social&&!challenge)return null;
+  const base={sourcePage:'/alliance-wrong-moon',reviewedOn:'2026-11-28'};
+  if(challenge || /\bchallenge\b/.test(q))return {...base,reply:'Prepare a creative challenge as a guest at /alliance-wrong-moon. Name a member or project, choose a theme, set proposed UTC deadlines and copy or download the brief. Bragging rights, contributions, prizes and matched crypto stakes are proposals only. The page does not record opponent acceptance, run community voting, collect funds or provide escrow. Both participants need agreed rules before an event can open.'};
+  if(social || /\b(share|sharing|socials?|telegram|whatsapp|bluesky)\b/.test(q))return {...base,reply:'Create as a guest at /alliance-wrong-moon, then use Share on X, Telegram, WhatsApp or Bluesky. These links prepare your current caption or challenge proposal and the public activity link; nothing posts automatically. Save your meme and attach it in the social app, or use Share image where your device supports it. The activity link previews the public template, not your private image. Longer X and Bluesky proposals are shortened; Copy brief keeps the complete text.'};
+  if(/\b(ai|generate|poster|comic)\b/.test(q))return {...base,reply:'Open Create with AI at /alliance-wrong-moon as a guest. Enter your concept, format and tone to build a prompt locally, then copy it into ChatGPT or your chosen image tool and upload the finished artwork to the editor. Direct image generation inside the Federation is not connected yet. The prompt builder makes no model request; the external service uses its own account and usage terms.'};
+  return {...base,reply:'Create as a guest at /alliance-wrong-moon. Upload your own image or use the Wrong Moon template, add a caption and choose original, square or portrait format. Save the image, share through your device, or open an X, Telegram, WhatsApp or Bluesky composer with text and the activity link. Attach the saved image separately. Create with AI prepares a prompt for your chosen service; challenge briefs prepare proposals without opening voting or moving funds.'};
+};
+
 // Frequent status questions use a reviewed, bounded answer instead of asking a
 // model to assemble a long list or mistake treasury lock reads for DBC progress.
 // These replies still point visitors at the dated public source pages.
 const reviewedBrief = (question) => {
   const q = question.toLowerCase().replace(/[’]/g, "'").replace(/\s+/g, ' ').trim();
+  if (/\b(swap|quotes?|slippage|jupiter)\b/.test(q)) {
+    return {sourcePage:'/swap',reviewedOn:'2026-11-28',reply:'Use /swap for manual indicative SOL, GFOF or native USDC quotes. Public profiles and reviewed Command Deck tokens can preselect the exact mint pair; you still enter an amount and request the quote. Check SOL budget compares your input with a local spending limit, but total fees and account setup remain unknown until separately verified. Copy quote summary preserves source details and unknowns. Research follows the selected output into Dossier. Trading remains closed: this preview does not sign or submit transactions.'};
+  }
   if (/\b(staking|stake|reward targets?|six.month|6.month)\b/.test(q)) {
     return {sourcePage: '/staking', reply: 'No GFOF staking pool is open. /staking lists proposed total-term targets of 1% for one month, 3% for three months, 8% for six months and 12% for twelve months. These are provisional token-reward designs, not APY or funded offers; current-mint funding, provider and legal review remain required.'};
   }
@@ -149,7 +167,7 @@ const reviewedBrief = (question) => {
     return {sourcePage: '/journey/lending-lab.html', reply: 'The Journey is a fictional educational experience; its wallet-free Lending Lab does not move real money. The separate Solana lending program is a private synthetic-token prototype, with liquidation, loss handling and independent review still open. Play at /journey/lending-lab.html and follow the dated build record at /building#lending-progress.'};
   }
   if (/^(what can (a visitor|i|we|people) use today|what('s| is) live\b|what('s| is) available today|what is still being built|what('s| is) the (project|federation) status)/.test(q)) {
-    return {sourcePage: '/command-deck', reply: 'The read-only wallet and lock dashboard is live at /command-deck. You can play fictional missions at /journey/ and inspect a Solana mint with Dossier’s Lens beta at dossiertrack.co/token-structure. Real lending remains a private synthetic-token prototype; see /building#lending-progress. No public account registration, lending market or staking pool is open.'};
+    return {sourcePage: '/command-deck', reviewedOn:'2026-11-28', reply: 'Use the read-only wallet and lock dashboard at /command-deck, Dossier’s Lens beta at dossiertrack.co/token-structure, and fictional missions at /journey/. Make and share images or prepare creative challenge proposals at /alliance-wrong-moon. Manual quote and local SOL budget tools are at /swap; trading remains closed. Real lending remains a private synthetic-token prototype; see /building#lending-progress. Public account registration, staking, funded challenges and community voting are not open.'};
   }
   return null;
 };
@@ -224,22 +242,16 @@ export default async function (request, context) {
   }
 
   const question = safeMessages[safeMessages.length - 1].content;
-  const memeQuestion = /\b(wrong moon|(?:make|create|share) (?:a |my )?meme)\b/i.test(question);
+  const creatorAnswer = creatorBrief(question);
   const projectQuestion = /\b(?:bring|submit) (?:my|our|a) project\b/i.test(question);
-  if (projectQuestion && !memeQuestion) {
+  if (projectQuestion && !creatorAnswer) {
     return jsonResponse({
       code: 'OK', source: 'reviewed_brief', reviewedOn: '2026-11-18',
       sourcePage: '/alliance-pilot-briefs',
       reply: 'Start with the project challenge briefs at /alliance-pilot-briefs. Choose a creative, research or builder format and draft your idea as a guest. Sending a request starts a private review. Event hosts, dates and entries are still to be confirmed.',
     });
   }
-  if (memeQuestion) {
-    return jsonResponse({
-      code: 'OK', source: 'reviewed_brief', reviewedOn: '2026-11-18',
-      sourcePage: '/alliance-wrong-moon',
-      reply: 'Make your own Wrong Moon meme at /alliance-wrong-moon. Add one line for Admiral Voss, then save the picture or copy the caption and link. You can do this as a guest.' + (projectQuestion ? ' Project crews can explore the proposed challenge formats at /alliance-pilot-briefs.' : ''),
-    });
-  }
+  if (creatorAnswer) return jsonResponse({...creatorAnswer,code:'OK',source:'reviewed_brief'});
   const brief = reviewedBrief(question);
   if (brief) return jsonResponse({ ...brief, code: 'OK', source: 'reviewed_brief' });
 
