@@ -105,11 +105,56 @@ test('guest questions return reviewed answers with the relevant public destinati
     assert.equal(body.source, 'reviewed_brief');
     assert.equal(body.sourcePage, page);
     assert.match(body.reply, /as a guest/);
-    assert.equal(body.reviewedOn, '2026-11-18');
+    assert.equal(body.reviewedOn, page === '/alliance-wrong-moon' ? '2026-11-28' : '2026-11-18');
     if (page === '/alliance-pilot-briefs') {
       assert.match(body.reply, /^Start with the project challenge briefs/);
       assert.match(body.reply, /private review/);
       assert.match(body.reply, /still to be confirmed/);
     }
   }
+});
+
+test('released creator, image-assistance and social guidance never reads a model key or calls a provider',async()=>{
+  const oldNetlify=globalThis.Netlify,oldFetch=globalThis.fetch;
+  let keys=0,calls=0;
+  globalThis.Netlify={env:{get(){keys++;throw Error('Model key must not be read');}}};
+  globalThis.fetch=async()=>{calls++;throw Error('No provider request expected');};
+  try {
+    for(const question of ['Can I generate an image here?','Can I create a poster with AI?',
+      'How do I share to X?','How do I share my meme on Telegram?',
+      'Can I challenge another member?','Can we wager GFOF on a challenge?',
+      'How do I stake in a meme challenge?']) {
+      const {status,body}=await ask(question);
+      assert.equal(status,200);assert.equal(body.source,'reviewed_brief');
+      assert.equal(body.sourcePage,'/alliance-wrong-moon');
+      assert.equal(body.reviewedOn,'2026-11-28');
+      if(/image|poster/.test(question))assert.match(body.reply,/Direct image generation.*not connected/);
+      if(/share/.test(question)) {
+        assert.match(body.reply,/attach it in the social app/);
+        assert.match(body.reply,/nothing posts automatically/);
+      }
+      if(/challenge/.test(question)) {
+        assert.match(body.reply,/proposals only/);
+        assert.match(body.reply,/does not record opponent acceptance, run community voting, collect funds or provide escrow/);
+        assert.doesNotMatch(body.reply,/staking pool|8%/);
+      }
+    }
+    assert.equal(keys,0);assert.equal(calls,0);
+  }finally{globalThis.fetch=oldFetch;if(oldNetlify===undefined)delete globalThis.Netlify;else globalThis.Netlify=oldNetlify;}
+});
+
+test('Swap guidance credits reviewed quotes and budgets without implying trade execution',async()=>{
+  for(const question of ['Can I swap GFOF?','What does the SOL quote budget do?','How does slippage work?']) {
+    const {body}=await ask(question);
+    assert.equal(body.source,'reviewed_brief');assert.equal(body.sourcePage,'/swap');
+    assert.equal(body.reviewedOn,'2026-11-28');
+    assert.match(body.reply,/Trading remains closed/);
+    assert.match(body.reply,/total fees and account setup remain unknown/);
+    assert.match(body.reply,/does not sign or submit transactions/);
+  }
+});
+
+test('new guidance retains the existing origin boundary',async()=>{
+  const {status,body}=await ask('How do I share to X?','https://example.com');
+  assert.equal(status,403);assert.equal(body.code,'E_ORIGIN');
 });
