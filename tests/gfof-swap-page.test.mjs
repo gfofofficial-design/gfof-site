@@ -18,7 +18,8 @@ function fixture(fetchImpl = async () => good(), walletOptions, quoteOptions = {
     removeAttribute(k) { delete this.attributes[k]; }
     contains(node) { return node === this || node?.parentElement === this; }
     addEventListener(k, f) { this.events.set(k, f); } removeEventListener(k) { this.events.delete(k); }
-    emit(k) { this.events.get(k)?.({preventDefault() {}}); } focus() { doc.activeElement = this; }
+    emit(k) { return this.events.get(k)?.({preventDefault() {}}); } focus() { doc.activeElement = this; }
+    select() { this.selected = true; }
   }
   for (const match of html.matchAll(/<\w+\b[^>]*\bid="([^"]+)"[^>]*>/g)) {
     assert.equal(nodes.has(match[1]), false); const n = new Element();
@@ -46,6 +47,67 @@ test('page initialization enables quote checks only and requests nothing', () =>
   const f = fixture(); assert.equal(f.calls.length, 0); assert.equal(f.get('swap-check').disabled, false);
   assert.equal(f.get('swap-trade').disabled, true); assert.equal(f.get('swap-result').hidden, true);
   assert.match(f.get('swap-message').textContent, /Trading is closed/); f.api.dispose();
+});
+
+test('copying a quote includes exact mints, missing costs and receipt time without another request', async () => {
+  const writes = [];
+  const f = fixture(async () => good(), undefined, {clipboard:{async writeText(text) { writes.push(text); }}});
+  f.get('swap-amount').value = '0.01';
+  f.get('swap-form').emit('submit');
+  await flush();
+  f.get('swap-copy-quote').focus();
+  await f.get('swap-copy-quote').emit('click');
+  assert.equal(writes.length, 1);
+  assert.ok(writes[0].includes(SOL.mint));
+  assert.ok(writes[0].includes(GFOF.mint));
+  assert.match(writes[0], /Estimated receive · 47,504.969523 GFOF/);
+  assert.match(writes[0], /Provider quoted minimum · Not returned/);
+  assert.match(writes[0], /account setup · unknown/);
+  assert.match(writes[0], /Received on this device · \d{4}-/);
+  assert.match(writes[0], /Historical quote/);
+  assert.equal(f.get('swap-copy-status').textContent, 'Quote summary copied.');
+  assert.equal(f.calls.length, 1);
+  f.api.dispose();
+});
+
+test('clipboard denial provides named text and Clear removes it', async () => {
+  const f = fixture(async () => good(), undefined, {clipboard:{async writeText() { throw Error('Denied'); }}});
+  f.get('swap-amount').value = '0.01'; f.get('swap-form').emit('submit'); await flush();
+  f.get('swap-copy-quote').focus();
+  await f.get('swap-copy-quote').emit('click');
+  const fallback = f.get('swap-copy-fallback');
+  assert.equal(fallback.hidden, false);
+  assert.ok(fallback.value.includes(GFOF.mint));
+  assert.equal(f.doc.activeElement, fallback);
+  assert.equal(fallback.selected, true);
+  f.get('swap-clear').emit('click');
+  assert.equal(fallback.hidden, true);
+  assert.equal(fallback.value, '');
+  assert.equal(f.calls.length, 1);
+  f.api.dispose();
+});
+
+test('an expired or replaced quote cannot restore a late clipboard result', async () => {
+  const timers = new Map(); let sequence = 0, rejectWrite;
+  const f = fixture(async () => good(), undefined, {
+    clipboard:{writeText() { return new Promise((_, reject) => { rejectWrite = reject; }); }},
+    setTimer(fn, ms) { const id = ++sequence; timers.set(id, {fn, ms}); return id; },
+    clearTimer(id) { timers.delete(id); },
+  });
+  f.get('swap-amount').value = '0.01'; f.get('swap-form').emit('submit'); await flush();
+  const copying = f.get('swap-copy-quote').emit('click');
+  const expires = [...timers.values()].find(timer => timer.ms === QUOTE_MAX_AGE_MS);
+  assert.ok(expires);
+  expires.fn();
+  await copying;
+  rejectWrite(Error('Late refusal'));
+  await flush();
+  assert.equal(f.get('swap-result').hidden, true);
+  assert.equal(f.get('swap-copy-fallback').hidden, true);
+  assert.equal(f.get('swap-copy-fallback').value, '');
+  assert.equal(f.get('swap-copy-status').textContent, '');
+  assert.equal(f.calls.length, 1);
+  f.api.dispose();
 });
 
 test('the budget check updates offline and clears when the quote form is cleared', () => {

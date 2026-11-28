@@ -33,6 +33,17 @@ export function mountSwapPage(doc, options = {}) {
   const evidence = $('swap-evidence'), sourceDetails = $('swap-source-details');
   const coverage = $('swap-evidence-coverage'), coverageMarker = $('swap-evidence-marker');
   const budgetPanel = $('swap-budget-panel'), budgetInput = $('swap-budget-amount');
+  const copyQuote = $('swap-copy-quote'), copyStatus = $('swap-copy-status'), copyFallback = $('swap-copy-fallback');
+  const setCopyTimer = options.setTimer || setTimeout, clearCopyTimer = options.clearTimer || clearTimeout;
+  let quoteSummary = '', copyGeneration = 0, cancelCopy;
+  function resetQuoteCopy() {
+    ++copyGeneration;
+    cancelCopy?.();
+    quoteSummary = '';
+    if (copyStatus) copyStatus.textContent = '';
+    if (copyFallback) { copyFallback.value = ''; copyFallback.hidden = true; }
+    copyQuote?.removeAttribute('aria-disabled');
+  }
   const resultFields = ['swap-input', 'swap-output', 'swap-router', 'swap-fee', 'swap-time',
     'swap-impact', 'swap-minimum', 'swap-slippage', 'swap-review-notes',
     'swap-evidence-coverage', 'swap-evidence-description'];
@@ -103,6 +114,22 @@ export function mountSwapPage(doc, options = {}) {
     coverage.textContent = state;
     $('swap-evidence-description').textContent = returned + ' of 4 details returned for provider fee, price impact, minimum output and slippage.';
     message.textContent = 'Indicative quote received. Estimated output ' + output + '. Trading is closed.';
+    const pair = pairFor(q.direction);
+    quoteSummary = [
+      'Galactic Swap · indicative quote · trading closed',
+      'Input · ' + q.input + ' ' + q.inputSymbol + ' · ' + pair.input.mint,
+      'Estimated receive · ' + output + ' · ' + pair.output.mint,
+      'Routing engine · ' + $('swap-router').textContent,
+      'Reported provider fee · ' + $('swap-fee').textContent,
+      'Reported price impact · ' + $('swap-impact').textContent,
+      'Provider quoted minimum · ' + $('swap-minimum').textContent,
+      'Reported slippage · ' + $('swap-slippage').textContent,
+      'Received on this device · ' + received.toISOString(),
+      'Total wallet debit, network fees and account setup · unknown.',
+      'Browser receipt time only. A verified ledger slot is unavailable.',
+      'Historical quote. Check again for current indicative amounts.',
+      'https://galacticfederation.co/swap',
+    ].join('\n');
   }
 
   const controller = createQuoteController({...options, onState(state) {
@@ -120,6 +147,7 @@ export function mountSwapPage(doc, options = {}) {
     $('swap-amount').setAttribute('aria-invalid', String(state.phase === 'invalid'));
     for (const id of ['swap-from', 'swap-to']) $(id).setAttribute('aria-invalid', String(state.phase === 'invalidPair'));
 
+    resetQuoteCopy();
     if (ready) renderQuote(state.quote);
     else {
       evidence.open = false;
@@ -199,6 +227,40 @@ export function mountSwapPage(doc, options = {}) {
     evidence.open = true;
     $('swap-evidence-summary').focus();
   };
+  const onCopyQuote = async () => {
+    if (!quoteSummary || result.hidden || copyQuote.getAttribute('aria-disabled') === 'true') return;
+    const turn = copyGeneration, text = quoteSummary;
+    const focusAtStart = doc.activeElement;
+    let timer, interrupt;
+    copyQuote.setAttribute('aria-disabled', 'true');
+    copyStatus.textContent = 'Copying quote summary…';
+    copyFallback.hidden = true;
+    const current = () => !disposed && turn === copyGeneration && !result.hidden;
+    try {
+      const clipboard = options.clipboard || doc.defaultView?.navigator?.clipboard;
+      if (typeof clipboard?.writeText !== 'function') throw Error('Clipboard unavailable');
+      const deadline = new Promise((_, reject) => {
+        interrupt = () => reject(Error('Copy superseded'));
+        cancelCopy = interrupt;
+        timer = setCopyTimer(() => reject(Error('Copy timed out')), 5000);
+      });
+      await Promise.race([clipboard.writeText(text), deadline]);
+      if (current()) copyStatus.textContent = 'Quote summary copied.';
+    } catch {
+      if (!current()) return;
+      copyFallback.value = text;
+      copyFallback.hidden = false;
+      copyStatus.textContent = 'Select and copy the quote summary below.';
+      if (doc.activeElement === focusAtStart && focusAtStart === copyQuote) {
+        copyFallback.focus();
+        copyFallback.select();
+      }
+    } finally {
+      clearCopyTimer(timer);
+      if (cancelCopy === interrupt) cancelCopy = undefined;
+      if (current()) copyQuote.removeAttribute('aria-disabled');
+    }
+  };
   const bindings = [[$('swap-form'), 'submit', onSubmit], [$('swap-amount'), 'input', onEdit],
     [$('swap-from'), 'change', onPairChange], [$('swap-to'), 'change', onPairChange], [$('swap-reverse'), 'click', onReverse],
     [$('swap-cancel'), 'click', onCancel], [$('swap-clear'), 'click', onClear],
@@ -206,6 +268,7 @@ export function mountSwapPage(doc, options = {}) {
     [doc, 'visibilitychange', onVisibility]];
   if (walletPreview) bindings.push([$('swap-wallet-connect'), 'click', onWalletConnect], [$('swap-wallet-disconnect'), 'click', onWalletDisconnect]);
   if (budgetPanel && budgetInput) bindings.push([budgetInput, 'input', renderBudget]);
+  if (copyQuote && copyStatus && copyFallback) bindings.push([copyQuote, 'click', onCopyQuote]);
   if (doc.defaultView) bindings.push([doc.defaultView, 'pagehide', onVisibility], [doc.defaultView, 'pageshow', onVisibility]);
   bindings.forEach(([node, event, handler]) => node.addEventListener(event, handler));
   updateLabels();

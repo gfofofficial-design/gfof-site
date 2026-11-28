@@ -99,6 +99,11 @@
     <p class="help-text">The time comes from this browser. A verified ledger slot is unavailable. Reported minimum output and slippage describe the quote only.</p>
     <a href="#swap-evidence-summary" id="swap-source-return">Back to quote evidence path</a>
   </details>
+  <div class="quote-share">
+    <button id="swap-copy-quote" type="button">Copy quote summary</button>
+    <p id="swap-copy-status" class="help-text" role="status" aria-live="polite"></p>
+    <textarea id="swap-copy-fallback" aria-label="Quote summary text" readonly rows="9" hidden></textarea>
+  </div>
   <p class="help-text">The quote clears after 30 seconds, an edit, or a tab switch.</p>
 </section>
 <div class="trading-gate"><button type="button" id="swap-trade" disabled aria-describedby="swap-gate">Trading · not open yet</button><p id="swap-gate">Wallet and transaction acceptance must pass before trading opens. An available quote does not open trading.</p></div>
