@@ -75,6 +75,10 @@ export function mountMoonEditor(document) {
   const imagePicker = document.getElementById('moon-image');
   const imageReset = document.getElementById('moon-image-reset');
   const imageStatus = document.getElementById('moon-image-status');
+  const format = document.getElementById('moon-format');
+  const position = document.getElementById('moon-position');
+  const theme = document.getElementById('moon-theme');
+  const typeSize = document.getElementById('moon-type');
   const publicLink = document.querySelector('link[rel="canonical"]').href;
   const {navigator, File, ClipboardItem} = document.defaultView;
   const canCopyImage = typeof ClipboardItem === 'function' && typeof navigator.clipboard?.write === 'function';
@@ -129,7 +133,9 @@ export function mountMoonEditor(document) {
     status.textContent = '';
     const text = exportCaption;
     const customImage = sourceImage !== art;
-    const hasMeme = Boolean(text) || (customImage && captionValid && !composing);
+    const styled = ['square','portrait'].includes(format?.value) || position?.value === 'top' ||
+      ['cosmic','cyan'].includes(theme?.value) || typeSize?.value === 'large';
+    const hasMeme = Boolean(text) || ((customImage || styled) && captionValid && !composing);
     const canDraw = supportsExport && sourceImage.complete && sourceImage.naturalWidth > 0;
     canvas.hidden = !hasMeme || !canDraw;
     art.hidden = !canvas.hidden;
@@ -146,31 +152,42 @@ export function mountMoonEditor(document) {
     }
 
     const ratio = sourceImage.naturalWidth / sourceImage.naturalHeight;
-    const width = customImage ? Math.max(1, Math.round(Math.min(1200, 2400 * ratio))) : 1200;
-    const artHeight = Math.max(1, Math.round(width / ratio));
+    const targetHeight = ({square:1200,portrait:1500})[format?.value];
+    const width = customImage && !targetHeight ? Math.max(1, Math.round(Math.min(1200, 2400 * ratio))) : 1200;
     const scale = width / 1200;
-    const fontSize = Math.max(1, Math.round(54 * width / 1200));
+    const fontSize = Math.max(1, Math.round((typeSize?.value === 'large' ? 68 : 54) * width / 1200));
     const font = 'bold ' + fontSize + 'px system-ui, sans-serif';
     context.font = font;
     const lines = captionLines(text, value => context.measureText(value).width, width * .92);
     const lineHeight = fontSize * 68 / 54;
     const address = addressChoice?.checked ? addressChoice.value : '';
+    const captionHeight = Math.ceil(lines.length * lineHeight + (text || address ? 56 * scale : 0) + (address ? 48 * scale : 0));
+    const artHeight = targetHeight ? Math.max(1,targetHeight - captionHeight) : Math.max(1,Math.round(width / ratio));
+    const topCaption = position?.value === 'top';
+    const artY = topCaption ? captionHeight : 0;
+    const captionY = topCaption ? 0 : artHeight;
+    const colors = {cosmic:['#091428','#eef5ff','#9badc8'],cyan:['#68dbd0','#061820','#173f4d']};
+    const [paper,ink,credit] = colors[theme?.value] || ['#f5f1e6','#101827','#405465'];
     canvas.width = width;
-    canvas.height = artHeight + lines.length * lineHeight + (text || address ? 56 * scale : 0) + (address ? 48 * scale : 0);
-    context.drawImage(sourceImage, 0, 0, width, artHeight);
-    context.fillStyle = '#f5f1e6';
-    context.fillRect(0, artHeight, width, canvas.height - artHeight);
-    context.fillStyle = '#101827';
+    canvas.height = artHeight + captionHeight;
+    context.fillStyle = '#06101e';
+    context.fillRect(0,0,width,canvas.height);
+    const fit = Math.min(width / sourceImage.naturalWidth,artHeight / sourceImage.naturalHeight);
+    const drawnWidth = sourceImage.naturalWidth * fit, drawnHeight = sourceImage.naturalHeight * fit;
+    context.drawImage(sourceImage,(width - drawnWidth) / 2,artY + (artHeight - drawnHeight) / 2,drawnWidth,drawnHeight);
+    context.fillStyle = paper;
+    context.fillRect(0,captionY,width,captionHeight);
+    context.fillStyle = ink;
     context.font = font;
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     context.direction = document.defaultView.getComputedStyle(caption).direction;
-    lines.forEach((line, index) => context.fillText(line, width / 2, artHeight + 28 * scale + (index + .5) * lineHeight));
+    lines.forEach((line, index) => context.fillText(line, width / 2, captionY + 28 * scale + (index + .5) * lineHeight));
     if (address) {
       context.direction = 'ltr';
       context.font = '600 ' + 38 * scale + 'px system-ui, sans-serif';
-      context.fillStyle = '#405465';
-      context.fillText(address, width / 2, canvas.height - 32 * scale);
+      context.fillStyle = credit;
+      context.fillText(address, width / 2, captionY + captionHeight - 32 * scale);
     }
     canvas.setAttribute('aria-label', sourceImage.alt + (text ? ' Caption: ' + text : '') + (address ? ' ' + address : ''));
 
@@ -323,6 +340,7 @@ export function mountMoonEditor(document) {
     updateCaption();
   });
   addressChoice?.addEventListener('change', render);
+  for (const setting of [format,position,theme,typeSize]) setting?.addEventListener('change',render);
   art.addEventListener('load', render, {once: true});
   art.addEventListener('error', render, {once: true});
   updateCaption();

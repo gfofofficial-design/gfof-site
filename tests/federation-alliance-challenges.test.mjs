@@ -76,6 +76,29 @@ function moonFixture() {
   return {document, get, encoded, pngEncodes, drawn, canvas};
 }
 
+test('square and portrait export include the caption band and update the accessible preview',()=>{
+  const {document,get,canvas,drawn}=moonFixture();
+  mountMoonEditor(document);
+  get('moon-caption').value='The docking bay asked for a small moon.';
+  get('moon-caption').input();
+  get('moon-format').value='square';
+  get('moon-format').change();
+  assert.equal(canvas.width,1200);
+  assert.equal(canvas.height,1200);
+  get('moon-position').value='top';
+  get('moon-position').change();
+  get('moon-theme').value='cosmic';
+  get('moon-theme').change();
+  get('moon-type').value='large';
+  get('moon-type').change();
+  get('moon-format').value='portrait';
+  get('moon-format').change();
+  assert.equal(canvas.width,1200);
+  assert.equal(canvas.height,1500);
+  assert.ok(drawn.includes('The docking bay asked for a small moon.'));
+  assert.match(canvas['aria-label'],/Caption: The docking bay/);
+});
+
 // A minimal SOF header supplies dimensions to the shared pre-decode parser.
 const jpegHeader = new Uint8Array([255,216,255,192,0,11,8,2,88,3,32,1,1,17,0,255,217]);
 const ownImageFile = () => new File([jpegHeader], 'guest.jpg', {type:'image/jpeg'});
