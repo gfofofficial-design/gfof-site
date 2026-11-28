@@ -81,6 +81,7 @@ export function mountMoonEditor(document) {
   const theme = document.getElementById('moon-theme');
   const typeSize = document.getElementById('moon-type');
   const publicLink = document.querySelector('link[rel="canonical"]').href;
+  const creatorTitle = document.querySelector('h1')?.textContent?.trim() || 'Meme Command';
   const {navigator, File, ClipboardItem} = document.defaultView;
   const canCopyImage = typeof ClipboardItem === 'function' && typeof navigator.clipboard?.write === 'function';
   const supportsExport = Boolean(context) && typeof canvas.toBlob === 'function';
@@ -236,7 +237,7 @@ export function mountMoonEditor(document) {
     share.hidden = !exportCaption;
     copyButton.hidden = !exportCaption;
     if (!exportCaption) share.open = false;
-    shareText.value = exportCaption ? exportCaption + '\n\nThe Wrong Moon · Federation Alliance\n' + publicLink : '';
+    shareText.value = exportCaption ? exportCaption + '\n\n' + creatorTitle + ' · Federation Alliance\n' + publicLink : '';
     render();
   }
   shareImage?.addEventListener('click', async () => {
@@ -324,7 +325,7 @@ export function mountMoonEditor(document) {
       sourceImage = art;
       imagePicker.value = '';
       imageReset.hidden = true;
-      imageStatus.textContent = 'The Wrong Moon image is selected.';
+      imageStatus.textContent = 'The ' + creatorTitle + ' image is selected.';
       render();
       imagePicker.focus();
     });
