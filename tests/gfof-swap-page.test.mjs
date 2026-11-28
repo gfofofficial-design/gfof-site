@@ -110,6 +110,25 @@ test('an expired or replaced quote cannot restore a late clipboard result', asyn
   f.api.dispose();
 });
 
+test('a delayed expiry timer cannot allow an expired quote to be copied', async () => {
+  const writes = [];
+  let elapsed = 1000;
+  const f = fixture(async () => good(), undefined, {
+    now: () => 100000, monotonic: () => elapsed,
+    clipboard: {async writeText(text) { writes.push(text); }},
+  });
+  f.get('swap-amount').value = '0.01'; f.get('swap-form').emit('submit'); await flush();
+  assert.equal(f.get('swap-result').hidden, false);
+  elapsed += QUOTE_MAX_AGE_MS;
+  f.get('swap-copy-quote').focus();
+  await f.get('swap-copy-quote').emit('click');
+  assert.equal(writes.length, 0);
+  assert.equal(f.get('swap-result').hidden, true);
+  assert.match(f.get('swap-message').textContent, /expired/);
+  assert.equal(f.doc.activeElement, f.get('swap-check'));
+  f.api.dispose();
+});
+
 test('the budget check updates offline and clears when the quote form is cleared', () => {
   const f = fixture();
   const amount = f.get('swap-amount'), budget = f.get('swap-budget-amount');

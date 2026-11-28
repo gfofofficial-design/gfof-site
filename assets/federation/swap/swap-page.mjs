@@ -1,5 +1,5 @@
 import {createWalletPreview} from './wallet-preview.mjs';
-import {checkSolBudget, createQuoteController, pairFor} from './quote-core.mjs';
+import {checkSolBudget, createQuoteController, pairFor, QUOTE_MAX_AGE_MS} from './quote-core.mjs';
 import {QUOTE_PAIRS,QUOTE_TOKENS,SOL} from './token-registry.mjs';
 
 const MESSAGES = Object.freeze({idle: 'No quote requested. Trading is closed; wallet address preview is optional.',
@@ -35,11 +35,16 @@ export function mountSwapPage(doc, options = {}) {
   const budgetPanel = $('swap-budget-panel'), budgetInput = $('swap-budget-amount');
   const copyQuote = $('swap-copy-quote'), copyStatus = $('swap-copy-status'), copyFallback = $('swap-copy-fallback');
   const setCopyTimer = options.setTimer || setTimeout, clearCopyTimer = options.clearTimer || clearTimeout;
+  const copyNow = options.now || Date.now;
+  const copyElapsed = options.monotonic || (() => performance.now());
+  let summaryReceivedAt, summaryReceivedElapsed;
   let quoteSummary = '', copyGeneration = 0, cancelCopy;
   function resetQuoteCopy() {
     ++copyGeneration;
     cancelCopy?.();
     quoteSummary = '';
+    summaryReceivedAt = undefined;
+    summaryReceivedElapsed = undefined;
     if (copyStatus) copyStatus.textContent = '';
     if (copyFallback) { copyFallback.value = ''; copyFallback.hidden = true; }
     copyQuote?.removeAttribute('aria-disabled');
@@ -130,6 +135,8 @@ export function mountSwapPage(doc, options = {}) {
       'Historical quote. Check again for current indicative amounts.',
       'https://galacticfederation.co/swap',
     ].join('\n');
+    summaryReceivedAt = q.receivedAt;
+    summaryReceivedElapsed = copyElapsed();
   }
 
   const controller = createQuoteController({...options, onState(state) {
@@ -229,13 +236,24 @@ export function mountSwapPage(doc, options = {}) {
   };
   const onCopyQuote = async () => {
     if (!quoteSummary || result.hidden || copyQuote.getAttribute('aria-disabled') === 'true') return;
+    function hasFreshQuote() {
+      const age = copyNow() - summaryReceivedAt;
+      const elapsed = copyElapsed() - summaryReceivedElapsed;
+      if (!Number.isFinite(age) || !Number.isFinite(elapsed) || age < 0 || elapsed < 0 ||
+          age >= QUOTE_MAX_AGE_MS || elapsed >= QUOTE_MAX_AGE_MS) {
+        controller.invalidate('expired');
+        return false;
+      }
+      return true;
+    }
+    if (!hasFreshQuote()) return;
     const turn = copyGeneration, text = quoteSummary;
     const focusAtStart = doc.activeElement;
     let timer, interrupt;
     copyQuote.setAttribute('aria-disabled', 'true');
     copyStatus.textContent = 'Copying quote summary…';
     copyFallback.hidden = true;
-    const current = () => !disposed && turn === copyGeneration && !result.hidden;
+    const current = () => !disposed && turn === copyGeneration && !result.hidden && hasFreshQuote();
     try {
       const clipboard = options.clipboard || doc.defaultView?.navigator?.clipboard;
       if (typeof clipboard?.writeText !== 'function') throw Error('Clipboard unavailable');
