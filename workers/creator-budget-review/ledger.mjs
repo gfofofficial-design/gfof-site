@@ -39,7 +39,7 @@ export class CreatorBudgetLedger {
     storage.sql.exec('CREATE INDEX IF NOT EXISTS creator_budget_day_actor ON creator_budget_intents(day,actor)');
   }
 
-  reserve(input, {enabled = false, now = Date.now()} = {}) {
+  reserve(input, {enabled = false, now = Date.now(), onReserved} = {}) {
     const deny = reason => ({dispatch:false, reason});
     if (enabled !== true) return deny('disabled');
     if (!input || typeof input !== 'object' || Array.isArray(input) ||
@@ -73,6 +73,13 @@ export class CreatorBudgetLedger {
         if (member.n >= MEMBER_DAILY_REQUESTS) return {...deny('member_limit'), ...window};
         sql.exec(`INSERT INTO creator_budget_intents(intent,actor,digest,day,reserved,created_ms)
           VALUES(?,?,?,?,?,?)`,input.intent,input.actor,input.digest,window.day,input.maxMicrodollars,now);
+        // A trusted store can atomically attach its durable job. Async work is
+        // forbidden here; no provider call belongs inside this transaction.
+        if (onReserved !== undefined) {
+          if (typeof onReserved !== 'function') throw Error('Invalid reservation observer');
+          const observed = onReserved(window);
+          if (observed && typeof observed.then === 'function') throw Error('Async reservation observer');
+        }
         // Charge the full ceiling permanently. Timeouts and missing receipts
         // never refund capacity. Actual provider cost must fit this ceiling.
         return {dispatch:true, reason:'reserved', ...window,

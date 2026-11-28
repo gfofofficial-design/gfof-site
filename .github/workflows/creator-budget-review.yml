@@ -4,12 +4,14 @@ on:
     paths:
       - 'workers/creator-budget-review/**'
       - 'tests/creator-ai-budget.test.mjs'
+      - 'tests/creator-ai-recovery.test.mjs'
       - '.github/workflows/creator-budget-review.yml'
   push:
     branches: [main]
     paths:
       - 'workers/creator-budget-review/**'
       - 'tests/creator-ai-budget.test.mjs'
+      - 'tests/creator-ai-recovery.test.mjs'
       - '.github/workflows/creator-budget-review.yml'
 permissions:
   contents: read
@@ -25,4 +27,5 @@ jobs:
         with:
           node-version: '24.22.1'
       - run: node --check workers/creator-budget-review/ledger.mjs
-      - run: node --test tests/creator-ai-budget.test.mjs
+      - run: node --check workers/creator-budget-review/generation-store.mjs
+      - run: node --test tests/creator-ai-budget.test.mjs tests/creator-ai-recovery.test.mjs
