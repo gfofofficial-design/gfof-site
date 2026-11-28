@@ -6,7 +6,7 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'">
   <title>The Wrong Moon · Federation Alliance</title>
-  <meta name="description" content="Two tug crews hauled the wrong moon to Federation Station. Write Admiral Voss your best excuse and save it as a meme.">
+  <meta name="description" content="Make a Federation meme with your own image, choose a format, build an AI prompt and prepare a creative challenge for a member or project.">
   <link rel="canonical" href="https://galacticfederation.co/alliance-wrong-moon">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://galacticfederation.co/alliance-wrong-moon">
@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="/assets/federation/fed-tokens.css">
   <link rel="stylesheet" href="/assets/federation/fed-alliance-wrong-moon.css">
   <script type="module" src="/assets/federation/fed-alliance-wrong-moon.mjs"></script>
+  <script type="module" src="/assets/federation/fed-creator-tools.mjs"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the meme</a>
@@ -45,9 +46,19 @@
             <p class="status" id="moon-image-status" role="status"></p>
             <button type="button" id="moon-image-reset" hidden>Use the Wrong Moon image</button>
           </div>
-          <label for="moon-caption">Your excuse to Admiral Voss</label>
+          <label for="moon-caption">Your caption</label>
           <input id="moon-caption" type="text" maxlength="90" dir="auto" placeholder="It followed us home, sir." aria-describedby="caption-help">
           <p class="help" id="caption-help"><span id="moon-caption-count">Up to 90 characters.</span> <span id="moon-limit-note" role="status">You choose what to share.</span></p>
+          <details class="creator-disclosure">
+            <summary>Format and style</summary>
+            <div class="creator-fields">
+              <div><label for="moon-format">Image format</label><select id="moon-format"><option value="original">Fit original image</option><option value="square">Square · 1:1</option><option value="portrait">Portrait · 4:5</option></select></div>
+              <div><label for="moon-position">Caption position</label><select id="moon-position"><option value="bottom">Below image</option><option value="top">Above image</option></select></div>
+              <div><label for="moon-theme">Caption colors</label><select id="moon-theme"><option value="paper">Light paper</option><option value="cosmic">Cosmic dark</option><option value="cyan">Federation cyan</option></select></div>
+              <div><label for="moon-type">Caption size</label><select id="moon-type"><option value="standard">Standard</option><option value="large">Large</option></select></div>
+            </div>
+            <p class="help">Square and portrait keep the full image inside the frame. Your caption is included in the exported size.</p>
+          </details>
           <label id="moon-address-option" class="address-option" hidden>
             <input id="moon-address" type="checkbox" value="GalacticFederation.co/moon" checked>
             Include the meme maker’s web address
@@ -58,6 +69,15 @@
             <button type="button" id="moon-copy" hidden>Copy caption and link</button>
           </div>
           <p class="status" id="moon-copy-status" role="status"></p>
+          <div id="moon-social" class="social-share" hidden>
+            <p class="help">Share your caption and the activity link. Save your meme above, then attach it in the social app. The link previews the public template.</p>
+            <nav class="social-links" aria-label="Share your meme caption">
+              <a id="moon-social-x" target="_blank" rel="noopener noreferrer">Share on X<span class="sr-only"> (opens a new tab)</span></a>
+              <a id="moon-social-telegram" target="_blank" rel="noopener noreferrer">Telegram<span class="sr-only"> (opens a new tab)</span></a>
+              <a id="moon-social-whatsapp" target="_blank" rel="noopener noreferrer">WhatsApp<span class="sr-only"> (opens a new tab)</span></a>
+              <a id="moon-social-bluesky" target="_blank" rel="noopener noreferrer">Bluesky<span class="sr-only"> (opens a new tab)</span></a>
+            </nav>
+          </div>
           <details id="moon-share" class="text-share" hidden>
             <summary>Share as text</summary>
             <label for="moon-share-text">Your caption and the public activity link</label>
@@ -69,6 +89,66 @@
         <noscript><p>Open the blank image in your favorite meme editor to add your caption.</p></noscript>
       </div>
     </div>
+    <section class="creator-workbench" aria-labelledby="creator-tools-title">
+      <div class="creator-heading"><p class="creator-kicker">FEDERATION / CREATOR TOOLS</p><h2 id="creator-tools-title">Create something worth sharing.</h2><p>Build an AI brief or invite a member or project into a creative challenge.</p></div>
+      <div class="creator-tools-grid">
+        <details class="creator-tool" id="ai-brief-tool">
+          <summary>Create with AI</summary>
+          <p class="help">Build a prompt for your AI tool. Copy it into ChatGPT or another image tool, then upload your finished image above.</p>
+          <form id="creator-ai-form" novalidate hidden>
+            <label for="creator-ai-concept">What are you creating?</label><textarea id="creator-ai-concept" maxlength="500" rows="3" placeholder="A tiny shuttle delivering a moon-sized pizza to Federation Station" required></textarea>
+            <div class="creator-fields">
+              <div><label for="creator-ai-format">Creative format</label><select id="creator-ai-format"><option value="meme">Meme</option><option value="poster">Community poster</option><option value="story">Short comic concept</option><option value="caption">Caption ideas</option></select></div>
+              <div><label for="creator-ai-tone">Tone</label><select id="creator-ai-tone"><option value="playful">Playful</option><option value="cinematic">Cinematic</option><option value="clever">Clever and understated</option></select></div>
+            </div>
+            <button type="submit" class="creator-primary">Build AI prompt</button>
+            <p id="creator-ai-status" class="status" role="status"></p>
+            <div id="creator-ai-result" hidden>
+              <label for="creator-ai-output">Your AI prompt</label><textarea id="creator-ai-output" readonly rows="9"></textarea>
+              <div class="creator-actions"><button type="button" id="creator-ai-copy">Copy prompt</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT <span class="sr-only">(opens a new tab)</span></a></div>
+            </div>
+          </form>
+          <p class="help">The brief is built on your device. AI generation happens in the service you choose, under its own account and usage terms.</p>
+        </details>
+        <details class="creator-tool" id="creator-challenge-tool">
+          <summary>Challenge a member or project</summary>
+          <p class="help">Agree on the theme, deadlines and voting rules before entries open.</p>
+          <form id="creator-challenge-form" novalidate hidden>
+            <div class="creator-fields">
+              <div><label for="creator-challenger">Your name or project</label><input type="text" id="creator-challenger" maxlength="70" autocomplete="off" required></div>
+              <div><label for="creator-opponent">Who are you challenging?</label><input type="text" id="creator-opponent" maxlength="70" autocomplete="off" required></div>
+              <div><label for="creator-opponent-kind">Opponent type</label><select id="creator-opponent-kind"><option value="project">Project</option><option value="member">Member</option></select></div>
+              <div><label for="creator-challenge-format">Creative format</label><select id="creator-challenge-format"><option value="meme">Meme</option><option value="poster">Community poster</option><option value="story">Short comic concept</option><option value="caption">Caption writing</option></select></div>
+            </div>
+            <label for="creator-challenge-theme">Challenge theme</label><textarea id="creator-challenge-theme" maxlength="300" rows="2" required placeholder="The first day two rival crews share a space station"></textarea>
+            <div class="creator-fields">
+              <div><label for="creator-entries-close">Proposed entries close · UTC</label><input type="datetime-local" id="creator-entries-close" required></div>
+              <div><label for="creator-voting-close">Proposed voting closes · UTC</label><input type="datetime-local" id="creator-voting-close" required></div>
+            </div>
+            <label for="creator-pledge-kind">What is on the line?</label><select id="creator-pledge-kind"><option value="honor">Bragging rights</option><option value="contribution">Community contribution</option><option value="sponsor">Sponsor-funded prize proposal</option><option value="matched">Matched crypto stake proposal</option></select>
+            <label for="creator-pledge-detail">Proposed pledge details</label><input type="text" id="creator-pledge-detail" maxlength="160" placeholder="A community spotlight, volunteer time, or proposed amount and token">
+            <p class="help">Prize and stake proposals need eligibility, funding, cancellation and dispute terms before approval. This draft collects no funds.</p>
+            <button type="submit" class="creator-primary">Prepare challenge brief</button>
+            <p id="creator-challenge-status" class="status" role="status"></p>
+            <div id="creator-challenge-result" hidden>
+              <label for="creator-challenge-output">Challenge proposal</label><textarea id="creator-challenge-output" readonly rows="12"></textarea>
+              <div class="creator-actions"><button type="button" id="creator-challenge-copy">Copy brief</button><a id="creator-challenge-download" download="federation-challenge-proposal.txt">Download brief</a></div>
+              <div id="creator-challenge-social" class="social-share" hidden>
+                <p class="help">Open a social composer with your proposal and the activity link. Longer posts are shortened on X and Bluesky; copy the full brief when needed. Nothing posts automatically.</p>
+                <nav class="social-links" aria-label="Share your challenge proposal">
+                  <a id="creator-challenge-social-x" target="_blank" rel="noopener noreferrer">Share on X<span class="sr-only"> (opens a new tab)</span></a>
+                  <a id="creator-challenge-social-telegram" target="_blank" rel="noopener noreferrer">Telegram<span class="sr-only"> (opens a new tab)</span></a>
+                  <a id="creator-challenge-social-whatsapp" target="_blank" rel="noopener noreferrer">WhatsApp<span class="sr-only"> (opens a new tab)</span></a>
+                  <a id="creator-challenge-social-bluesky" target="_blank" rel="noopener noreferrer">Bluesky<span class="sr-only"> (opens a new tab)</span></a>
+                </nav>
+              </div>
+            </div>
+          </form>
+          <p class="help">Preparing a brief creates a proposal. Entries, community ballots and stake handling open only after the event and its rules are accepted.</p>
+        </details>
+      </div>
+      <noscript><p>Enable JavaScript to prepare briefs on this device. The meme template and published event information remain available above and below.</p></noscript>
+    </section>
     <section class="event" aria-labelledby="event-title">
       <h2 id="event-title">The two-crew event</h2>
       <p>We’re planning a 24-hour challenge. Each crew brings a favorite meme, and visitors pick Admiral Voss’s incident report. The creator gets credit. Come back here for the hosts, start time and entry instructions once the crews agree. You can make your own meme as a guest today.</p>

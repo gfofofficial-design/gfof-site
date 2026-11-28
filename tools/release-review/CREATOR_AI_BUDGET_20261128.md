@@ -1,0 +1,19 @@
+# Creator AI budget admission candidate
+
+November 28, 2026. Local/offline component only; no HTTP route, Cloudflare deployment, database migration, member access or model call is activated.
+
+Implement the approved $5 shared daily ceiling using the project's existing SQLite-backed Durable Object pattern. `workers/creator-budget-review/ledger.mjs` accepts an injected SQL storage interface and performs the duplicate check, shared ceiling check, member allowance check and reservation inside one synchronous transaction. Use one named object for the whole Federation, never one object per user, origin, day or function instance. Storage cursors are consumed inside the transaction. [Cloudflare storage reference](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/).
+
+The initial fairness allowance is three admitted attempts per member per Central Time day, subject to the shared $5 ceiling. Store integer microdollars, hashed member identity, a global intent key and a digest of the immutable request/model/pricing policy. No prompt, image, wallet address or API key belongs in this ledger. Both the member allowance and global ceiling count reserved attempts, including failures. Pricing is not assumed: a trusted generation service must calculate a conservative upper bound covering the complete request before admission. A malformed or unknown ceiling refuses admission.
+
+Every reservation consumes its entire cost ceiling permanently. This conservative first version has no refund or reconciliation method. Network timeouts, failed generation and lost confirmations do not create new capacity. Duplicate intent deliveries never receive a second dispatch permission. A crash after a reservation can lose the generation opportunity; the caller must explain that state and inspect its durable result record rather than blindly retry. This is at-most-once admission, not proof of exactly-once provider execution.
+
+The day boundary follows America/Chicago and its 23/25-hour daylight-saving days. A backwards server clock refuses admission. Reservations remain recorded against the day admitted. This ceiling governs admitted AI work, not the provider's invoice-posting date or Cloudflare hosting charges. Delayed jobs cannot dispatch from stale approvals: the later orchestrator must bind the admission to immediate dispatch, revalidate session/configuration, and enforce an expiry no later than that budget day's end. Tests for that orchestrator remain a separate requirement.
+
+Before activation: implement the authenticated server service and durable generation-status record; prove the chosen provider's maximum request cost and any retry billing; wire exactly one ledger; test runtime-specific durability and real concurrency in an isolated acceptance environment; set secrets and a default-off kill switch; define retention without allowing old intent replay; review hosting overhead and show a helpful exhausted-budget state with the local prompt builder available. This component does not satisfy those acceptance steps by itself.
+
+## Work verification
+
+All 270 selected Alliance, creator, catalog, publication and budget tests passed locally. The nine budget cases use native Node SQLite, including independent worker-thread connections to a single on-disk WAL database. Twelve different $1 intents admitted exactly five; twelve duplicate deliveries admitted exactly one. Database close/reopen preserved the ceiling and duplicate refusal. Fault injection rolled back a failed insertion. Central midnight, the 23-hour spring day and the 25-hour fall day produced the expected reset instants.
+
+This is local SQLite concurrency evidence, not Cloudflare runtime acceptance. Static staging retained 683 public paths, added no budget implementation to the browser output, and removed no public path. No model API, wallet, live member database or Cloudflare configuration was used.

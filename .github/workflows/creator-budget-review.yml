@@ -1,0 +1,31 @@
+name: Creator AI budget offline review
+on:
+  pull_request:
+    paths:
+      - 'workers/creator-budget-review/**'
+      - 'tests/creator-ai-budget.test.mjs'
+      - 'tests/creator-ai-recovery.test.mjs'
+      - '.github/workflows/creator-budget-review.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'workers/creator-budget-review/**'
+      - 'tests/creator-ai-budget.test.mjs'
+      - 'tests/creator-ai-recovery.test.mjs'
+      - '.github/workflows/creator-budget-review.yml'
+permissions:
+  contents: read
+jobs:
+  sqlite-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24.22.1'
+      - run: node --check workers/creator-budget-review/ledger.mjs
+      - run: node --check workers/creator-budget-review/generation-store.mjs
+      - run: node --test tests/creator-ai-budget.test.mjs tests/creator-ai-recovery.test.mjs

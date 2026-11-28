@@ -1,0 +1,11 @@
+# Creator social sharing
+
+Add first-party text/link sharing controls for X, Telegram, WhatsApp and Bluesky to the existing meme and challenge result surfaces. Preserve native image sharing/copy and download. A composer opens only when the member chooses a link; nothing posts automatically. No third-party sharing widgets, tracking scripts or image upload service is introduced.
+
+Compose from the current valid caption or generated challenge proposal. Clear links immediately when the input becomes invalid, during composition or after a challenge edit. Share the canonical public activity URL, never the private deploy-preview URL or a local blob URL. Encode text using URLSearchParams and only allow fixed HTTPS platform destinations. Bound X and Bluesky excerpts conservatively and retain the complete copy/download option for longer proposals.
+
+Explain before the links that they share text and the activity link. The member must save and attach their meme in the social composer, or use the existing Share image action where supported. A shared activity link previews the public Wrong Moon template, not a privately rendered meme; generated images remain local until the member explicitly shares them. All external links open separately with no opener/referrer.
+
+References: [Telegram](https://core.telegram.org/widgets/share), [Bluesky](https://bsky.network/docs/intent-links/), [WhatsApp](https://faq.whatsapp.com/5913398998672934/). Use the standard X Post intent, `https://x.com/intent/tweet`.
+
+Work verification: all 283 selected tests passed across Alliance, creator, social composers, static publication and budget/recovery. Chromium 158 exercised meme and fictional challenge links at 1280, 375 and 305 CSS pixels. X retained the entered caption and canonical activity URL, invalid captions removed outgoing links, and editing a challenge removed its prior destinations. All four platform controls used HTTPS with no opener/referrer. The page had no horizontal overflow, script errors or external requests during preparation; no social post was sent. Public staging contains 684 paths, with the social helper as its single additional asset. Michael separately reported that the preceding image export and challenge rehearsal worked on Work; no new on-device social-composer acceptance has yet been reported.
