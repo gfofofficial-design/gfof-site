@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import chat from '../netlify/functions/chat.js';
 
 const origin = 'https://deploy-preview-84--gfof.netlify.app';
@@ -144,6 +145,8 @@ test('released creator, image-assistance and social guidance never reads a model
 });
 
 test('Swap guidance credits reviewed quotes and budgets without implying trade execution',async()=>{
+  const page=readFileSync(new URL('../command-preview.html',import.meta.url),'utf8');
+  assert.ok(page.includes("['/swap', 'Open Galactic Swap quote tools']"));
   for(const question of ['Can I swap GFOF?','What does the SOL quote budget do?','How does slippage work?']) {
     const {body}=await ask(question);
     assert.equal(body.source,'reviewed_brief');assert.equal(body.sourcePage,'/swap');
