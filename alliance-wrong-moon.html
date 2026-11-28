@@ -69,6 +69,15 @@
             <button type="button" id="moon-copy" hidden>Copy caption and link</button>
           </div>
           <p class="status" id="moon-copy-status" role="status"></p>
+          <div id="moon-social" class="social-share" hidden>
+            <p class="help">Share your caption and the activity link. Save your meme above, then attach it in the social app. The link previews the public template.</p>
+            <nav class="social-links" aria-label="Share your meme caption">
+              <a id="moon-social-x" target="_blank" rel="noopener noreferrer">Share on X<span class="sr-only"> (opens a new tab)</span></a>
+              <a id="moon-social-telegram" target="_blank" rel="noopener noreferrer">Telegram<span class="sr-only"> (opens a new tab)</span></a>
+              <a id="moon-social-whatsapp" target="_blank" rel="noopener noreferrer">WhatsApp<span class="sr-only"> (opens a new tab)</span></a>
+              <a id="moon-social-bluesky" target="_blank" rel="noopener noreferrer">Bluesky<span class="sr-only"> (opens a new tab)</span></a>
+            </nav>
+          </div>
           <details id="moon-share" class="text-share" hidden>
             <summary>Share as text</summary>
             <label for="moon-share-text">Your caption and the public activity link</label>
@@ -124,6 +133,15 @@
             <div id="creator-challenge-result" hidden>
               <label for="creator-challenge-output">Challenge proposal</label><textarea id="creator-challenge-output" readonly rows="12"></textarea>
               <div class="creator-actions"><button type="button" id="creator-challenge-copy">Copy brief</button><a id="creator-challenge-download" download="federation-challenge-proposal.txt">Download brief</a></div>
+              <div id="creator-challenge-social" class="social-share" hidden>
+                <p class="help">Open a social composer with your proposal and the activity link. Longer posts are shortened on X and Bluesky; copy the full brief when needed. Nothing posts automatically.</p>
+                <nav class="social-links" aria-label="Share your challenge proposal">
+                  <a id="creator-challenge-social-x" target="_blank" rel="noopener noreferrer">Share on X<span class="sr-only"> (opens a new tab)</span></a>
+                  <a id="creator-challenge-social-telegram" target="_blank" rel="noopener noreferrer">Telegram<span class="sr-only"> (opens a new tab)</span></a>
+                  <a id="creator-challenge-social-whatsapp" target="_blank" rel="noopener noreferrer">WhatsApp<span class="sr-only"> (opens a new tab)</span></a>
+                  <a id="creator-challenge-social-bluesky" target="_blank" rel="noopener noreferrer">Bluesky<span class="sr-only"> (opens a new tab)</span></a>
+                </nav>
+              </div>
             </div>
           </form>
           <p class="help">Preparing a brief creates a proposal. Entries, community ballots and stake handling open only after the event and its rules are accepted.</p>

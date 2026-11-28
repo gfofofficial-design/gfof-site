@@ -1,3 +1,5 @@
+import {updateSocialLinks} from './fed-creator-social.mjs';
+
 const FORMATS = Object.freeze({
   meme: 'meme', poster: 'community poster', story: 'short comic concept', caption: 'caption ideas',
 });
@@ -112,6 +114,7 @@ function connectBuilder(document, prefix, fields, build) {
     download?.removeAttribute('href');
     result.hidden = true;
     output.value = '';
+    if(prefix==='creator-challenge')updateSocialLinks(document,'creator-challenge-social','');
     status.textContent = '';
     copy.removeAttribute('aria-disabled');
   }
@@ -129,6 +132,7 @@ function connectBuilder(document, prefix, fields, build) {
         download.href = downloadUrl;
       }
       result.hidden = false;
+      if(prefix==='creator-challenge')updateSocialLinks(document,'creator-challenge-social',output.value);
       status.textContent = prefix === 'creator-ai' ? 'Your prompt is ready to copy into your AI tool.' :
         'Challenge proposal ready. Share it to agree the rules.';
       output.focus();

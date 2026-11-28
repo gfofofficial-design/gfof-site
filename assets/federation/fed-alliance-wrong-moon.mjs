@@ -1,4 +1,5 @@
 import {artworkDimensions, artworkSignature} from './fed-alliance-artwork.mjs';
+import {updateSocialLinks} from './fed-creator-social.mjs';
 
 const captionLimit = 90;
 const segmenter = typeof Intl.Segmenter === 'function'
@@ -136,6 +137,8 @@ export function mountMoonEditor(document) {
     const styled = ['square','portrait'].includes(format?.value) || position?.value === 'top' ||
       ['cosmic','cyan'].includes(theme?.value) || typeSize?.value === 'large';
     const hasMeme = Boolean(text) || ((customImage || styled) && captionValid && !composing);
+    updateSocialLinks(document,'moon-social',hasMeme && captionValid && !composing ?
+      text || 'Made with the Federation creator.' : '');
     const canDraw = supportsExport && sourceImage.complete && sourceImage.naturalWidth > 0;
     canvas.hidden = !hasMeme || !canDraw;
     art.hidden = !canvas.hidden;
