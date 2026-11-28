@@ -197,8 +197,13 @@ test('the project directory and profiles are generated only from reviewed public
   };
   const assemble = value => registry.replace('PARTNER_STATIONS = Object.freeze([])',
     'PARTNER_STATIONS = Object.freeze('+JSON.stringify([value])+')');
+  const quoteModules = ['token-registry.mjs','catalog-core.mjs','solana-quote-adapter.mjs','decimal-units.mjs'];
+  const quoteFiles = Object.fromEntries(await Promise.all(quoteModules.map(async name => {
+    const path = 'assets/federation/swap/' + name;
+    return [path,await readFile(new URL('../'+path,import.meta.url),'utf8')];
+  })));
   const root = await fixture(t,{
-    [registryPath]:assemble(partner),[socialsPath]:socials,
+    [registryPath]:assemble(partner),[socialsPath]:socials,...quoteFiles,
     'projects/pending/index.html':'Unpublished prospect',
     'private/project-intake.json':'Private project-contact fixture',
   });
@@ -215,6 +220,7 @@ test('the project directory and profiles are generated only from reviewed public
   assert.match(directory, /Bluesky · community\.example\.com/);
   assert.doesNotMatch(directory, /Unpublished prospect|Private project-contact|ALLIANCE-CREW123/);
   const page = await readFile(join(root,'dist/projects/example-crew/index.html'),'utf8');
+  assert.match(page,/Check a quote in Galactic Swap/);
   assert.match(page,/Example &amp; Crew/);
   assert.match(page,/og:url" content="https:\/\/galacticfederation\.co\/projects\/example-crew\//);
   assert.match(page,/href="https:\/\/community\.example\.com\/posts\?a=b&amp;c=d"/);

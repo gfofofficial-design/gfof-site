@@ -1,4 +1,5 @@
 import {projectSocialLinks} from './fed-alliance-socials.mjs';
+import {quoteLinkForMint} from './swap/token-registry.mjs';
 
 // Public, source-reviewed station data. Never store prospects or private agreements here.
 export const HOST_STATION = Object.freeze({
@@ -82,6 +83,7 @@ export function stationLinks(station) {
     profile: '/projects/' + station.id + '/',
     socials: Object.freeze(projectSocialLinks(station.socials).links),
     evidence: station.evidence,
+    swap: quoteLinkForMint(station.mint),
   });
 }
 

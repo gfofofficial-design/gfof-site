@@ -18,7 +18,8 @@ function fixture(fetchImpl = async () => good(), walletOptions, quoteOptions = {
     removeAttribute(k) { delete this.attributes[k]; }
     contains(node) { return node === this || node?.parentElement === this; }
     addEventListener(k, f) { this.events.set(k, f); } removeEventListener(k) { this.events.delete(k); }
-    emit(k) { this.events.get(k)?.({preventDefault() {}}); } focus() { doc.activeElement = this; }
+    emit(k) { return this.events.get(k)?.({preventDefault() {}}); } focus() { doc.activeElement = this; }
+    select() { this.selected = true; }
   }
   for (const match of html.matchAll(/<\w+\b[^>]*\bid="([^"]+)"[^>]*>/g)) {
     assert.equal(nodes.has(match[1]), false); const n = new Element();
@@ -46,6 +47,152 @@ test('page initialization enables quote checks only and requests nothing', () =>
   const f = fixture(); assert.equal(f.calls.length, 0); assert.equal(f.get('swap-check').disabled, false);
   assert.equal(f.get('swap-trade').disabled, true); assert.equal(f.get('swap-result').hidden, true);
   assert.match(f.get('swap-message').textContent, /Trading is closed/); f.api.dispose();
+});
+
+test('the tool handoff preselects only an explicit reviewed pair and waits for user input', () => {
+  const search = '?inputMint='+SOL.mint+'&outputMint='+USDC.mint+'&amount=999&taker=untrusted';
+  const f = fixture(async () => good(), undefined, {search});
+  assert.equal(f.get('swap-from').value,'SOL');
+  assert.equal(f.get('swap-to').value,'USDC');
+  assert.equal(f.get('swap-amount').value,'');
+  assert.match(f.get('swap-handoff-note').textContent,/SOL → USDC selected from the link/);
+  f.doc.defaultView.emit('pageshow');
+  assert.equal(f.get('swap-handoff-note').hidden,false);
+  assert.equal(f.get('swap-research').getAttribute('href'),'https://dossiertrack.co/token-structure?mint='+USDC.mint);
+  assert.equal(f.calls.length,0);
+  f.api.dispose();
+  const invalid = fixture(async () => good(), undefined, {search:'?outputMint=unreviewed'});
+  assert.match(invalid.get('swap-handoff-note').textContent,/linked token pair is unavailable/);
+  assert.equal(invalid.calls.length,0);
+  invalid.api.dispose();
+});
+
+test('copying a quote includes exact mints, missing costs and receipt time without another request', async () => {
+  const writes = [];
+  const f = fixture(async () => good(), undefined, {clipboard:{async writeText(text) { writes.push(text); }}});
+  f.get('swap-amount').value = '0.01';
+  f.get('swap-form').emit('submit');
+  await flush();
+  f.get('swap-copy-quote').focus();
+  await f.get('swap-copy-quote').emit('click');
+  assert.equal(writes.length, 1);
+  assert.ok(writes[0].includes(SOL.mint));
+  assert.ok(writes[0].includes(GFOF.mint));
+  assert.match(writes[0], /Estimated receive · 47,504.969523 GFOF/);
+  assert.match(writes[0], /Provider quoted minimum · Not returned/);
+  assert.match(writes[0], /account setup · unknown/);
+  assert.match(writes[0], /Received on this device · \d{4}-/);
+  assert.match(writes[0], /Historical quote/);
+  assert.equal(f.get('swap-copy-status').textContent, 'Quote summary copied.');
+  assert.equal(f.calls.length, 1);
+  f.api.dispose();
+});
+
+test('clipboard denial provides named text and Clear removes it', async () => {
+  const f = fixture(async () => good(), undefined, {clipboard:{async writeText() { throw Error('Denied'); }}});
+  f.get('swap-amount').value = '0.01'; f.get('swap-form').emit('submit'); await flush();
+  f.get('swap-copy-quote').focus();
+  await f.get('swap-copy-quote').emit('click');
+  const fallback = f.get('swap-copy-fallback');
+  assert.equal(fallback.hidden, false);
+  assert.ok(fallback.value.includes(GFOF.mint));
+  assert.equal(f.doc.activeElement, fallback);
+  assert.equal(fallback.selected, true);
+  f.get('swap-clear').emit('click');
+  assert.equal(fallback.hidden, true);
+  assert.equal(fallback.value, '');
+  assert.equal(f.calls.length, 1);
+  f.api.dispose();
+});
+
+test('an expired or replaced quote cannot restore a late clipboard result', async () => {
+  const timers = new Map(); let sequence = 0, rejectWrite;
+  const f = fixture(async () => good(), undefined, {
+    clipboard:{writeText() { return new Promise((_, reject) => { rejectWrite = reject; }); }},
+    setTimer(fn, ms) { const id = ++sequence; timers.set(id, {fn, ms}); return id; },
+    clearTimer(id) { timers.delete(id); },
+  });
+  f.get('swap-amount').value = '0.01'; f.get('swap-form').emit('submit'); await flush();
+  const copying = f.get('swap-copy-quote').emit('click');
+  const expires = [...timers.values()].find(timer => timer.ms === QUOTE_MAX_AGE_MS);
+  assert.ok(expires);
+  expires.fn();
+  await copying;
+  rejectWrite(Error('Late refusal'));
+  await flush();
+  assert.equal(f.get('swap-result').hidden, true);
+  assert.equal(f.get('swap-copy-fallback').hidden, true);
+  assert.equal(f.get('swap-copy-fallback').value, '');
+  assert.equal(f.get('swap-copy-status').textContent, '');
+  assert.equal(f.calls.length, 1);
+  f.api.dispose();
+});
+
+test('a delayed expiry timer cannot allow an expired quote to be copied', async () => {
+  const writes = [];
+  let elapsed = 1000;
+  const f = fixture(async () => good(), undefined, {
+    now: () => 100000, monotonic: () => elapsed,
+    clipboard: {async writeText(text) { writes.push(text); }},
+  });
+  f.get('swap-amount').value = '0.01'; f.get('swap-form').emit('submit'); await flush();
+  assert.equal(f.get('swap-result').hidden, false);
+  elapsed += QUOTE_MAX_AGE_MS;
+  f.get('swap-copy-quote').focus();
+  await f.get('swap-copy-quote').emit('click');
+  assert.equal(writes.length, 0);
+  assert.equal(f.get('swap-result').hidden, true);
+  assert.match(f.get('swap-message').textContent, /expired/);
+  assert.equal(f.doc.activeElement, f.get('swap-check'));
+  f.api.dispose();
+});
+
+test('the budget check updates offline and clears when the quote form is cleared', () => {
+  const f = fixture();
+  const amount = f.get('swap-amount'), budget = f.get('swap-budget-amount');
+  const status = f.get('swap-budget-status'), figures = f.get('swap-budget-figures');
+  assert.equal(f.get('swap-budget-panel').hidden, false);
+  assert.equal(figures.hidden, true);
+  amount.value = '0.01'; amount.emit('input');
+  budget.value = '0.012'; budget.emit('input');
+  assert.equal(figures.hidden, false);
+  assert.equal(f.get('swap-budget-difference').textContent, '0.002 SOL');
+  assert.match(status.textContent, /before fees and setup/);
+  budget.value = '0.009'; budget.emit('input');
+  assert.match(status.textContent, /input alone exceeds/);
+  assert.equal(f.get('swap-budget-difference-label').textContent, 'Input over budget');
+  budget.value = '1e-2'; budget.emit('input');
+  assert.equal(figures.hidden, true);
+  assert.equal(f.get('swap-budget-difference').textContent, '');
+  assert.equal(budget.getAttribute('aria-invalid'), 'true');
+  f.get('swap-reverse').emit('click');
+  assert.equal(budget.disabled, true);
+  assert.match(status.textContent, /SOL fees for this pair remain unknown/);
+  f.get('swap-reverse').emit('click');
+  assert.equal(budget.disabled, false);
+  f.get('swap-clear').emit('click');
+  assert.equal(budget.value, '');
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.get('swap-trade').disabled, true);
+  f.api.dispose();
+  assert.equal(budget.events.size, 0);
+});
+
+test('the explicit quote sends the selected amount and keeps the budget on the page', async () => {
+  const f = fixture();
+  const amount = f.get('swap-amount'), budget = f.get('swap-budget-amount');
+  amount.value = '0.010'; amount.emit('input');
+  budget.value = '0.012'; budget.emit('input');
+  f.get('swap-form').emit('submit');
+  await flush();
+  assert.equal(f.calls.length, 1);
+  const quote = new URL(f.calls[0][0]);
+  assert.deepEqual(Object.fromEntries(quote.searchParams), {
+    inputMint: SOL.mint, outputMint: GFOF.mint, amount:'10000000',
+  });
+  assert.equal(budget.value, '0.012');
+  assert.equal(f.get('swap-trade').disabled, true);
+  f.api.dispose();
 });
 
 test('invalid input is explained and focused before any provider request', () => {

@@ -24,11 +24,26 @@
 <form id="swap-form" novalidate>
 <div class="token-pair"><div><label for="swap-from">From</label><select id="swap-from" aria-describedby="swap-token-help" aria-invalid="false"><option value="SOL" selected>SOL · Solana</option><option value="GFOF" disabled>GFOF · Galactic Federation</option><option value="USDC">USDC · USDC on Solana</option></select></div><button id="swap-reverse" type="button" aria-label="Reverse selected tokens"><span aria-hidden="true">⇄</span></button><div><label for="swap-to">To</label><select id="swap-to" aria-describedby="swap-token-help" aria-invalid="false"><option value="SOL" disabled>SOL · Solana</option><option value="GFOF" selected>GFOF · Galactic Federation</option><option value="USDC">USDC · USDC on Solana</option></select></div></div>
 <p class="help-text" id="swap-token-help">Solana only · SOL, GFOF and native USDC. A listed pair may have no available quote.</p>
+<p class="help-text" id="swap-handoff-note" role="status" hidden></p>
 <details class="selected-tokens"><summary>Check the selected token addresses</summary><div><strong id="swap-from-name">SOL · Solana</strong><code id="swap-from-mint" data-copy-mint>So11111111111111111111111111111111111111112</code><a id="swap-from-explorer" href="https://solscan.io/token/So11111111111111111111111111111111111111112" target="_blank" rel="noopener noreferrer">View SOL routing mint on Solscan ↗</a></div><div><strong id="swap-to-name">GFOF · Galactic Federation</strong><code id="swap-to-mint" data-copy-mint>Dc9CeuctqvP947ipnCJb8fSf6HhNWDooAQxsVHj2RNBV</code><a id="swap-to-explorer" href="https://solscan.io/token/Dc9CeuctqvP947ipnCJb8fSf6HhNWDooAQxsVHj2RNBV" target="_blank" rel="noopener noreferrer">View GFOF routing mint on Solscan ↗</a></div><p>SOL uses the wrapped SOL mint for routing. USDC here is Circle’s native token on Solana. Listing is not a safety rating or a promise of liquidity.</p></details>
 <div class="amount-box"><label for="swap-amount" id="swap-amount-label">SOL amount to quote</label><input id="swap-amount" type="text" inputmode="decimal" maxlength="40" autocomplete="off" spellcheck="false" aria-describedby="swap-amount-help swap-message" aria-invalid="false" placeholder="For example, 0.01"><p class="help-text" id="swap-amount-help">Enter a positive SOL amount with up to 9 decimal places.</p></div>
 <div class="form-actions"><button class="primary fed-workbench-primary" id="swap-check" type="submit" aria-controls="swap-result" disabled>Check indicative quote</button><button id="swap-cancel" type="button" hidden>Cancel check</button><button id="swap-clear" type="button">Clear</button></div>
 <p class="help-text privacy-line">Manual checks only. The pair and amount go to Jupiter; your wallet address and Federation account do not. <a href="#swap-help">Data &amp; help</a></p>
 </form>
+<details class="swap-budget" id="swap-budget-panel" hidden>
+  <summary>Check SOL budget</summary>
+  <label for="swap-budget-amount">Total SOL budget</label>
+  <input id="swap-budget-amount" type="text" inputmode="decimal" maxlength="40" autocomplete="off" spellcheck="false" aria-describedby="swap-budget-help swap-budget-status" placeholder="For example, 0.012">
+  <p class="help-text" id="swap-budget-help">Compare the SOL amount above with your total spending limit. Your budget stays on this page.</p>
+  <div role="status" aria-live="polite" aria-atomic="true">
+    <dl id="swap-budget-figures" hidden>
+      <div><dt>SOL input</dt><dd id="swap-budget-input"></dd></div>
+      <div><dt id="swap-budget-difference-label">Left before fees and setup</dt><dd id="swap-budget-difference"></dd></div>
+    </dl>
+    <p class="help-text swap-budget-status" id="swap-budget-status"></p>
+  </div>
+  <p class="help-text">Network fees, priority charges and account setup require separate route evidence.</p>
+</details>
 <noscript><p class="notice">JavaScript is needed to check quotes. Trading stays closed. The official trading link and Federation tools remain available.</p></noscript>
 <p class="fed-workbench-status" id="swap-message" data-state="idle" role="status" aria-live="polite" aria-atomic="true">No quote requested. Trading is closed; wallet address preview is optional.</p>
 <section id="swap-result" class="quote-result" aria-labelledby="result-title" aria-busy="false" hidden>
@@ -85,6 +100,11 @@
     <p class="help-text">The time comes from this browser. A verified ledger slot is unavailable. Reported minimum output and slippage describe the quote only.</p>
     <a href="#swap-evidence-summary" id="swap-source-return">Back to quote evidence path</a>
   </details>
+  <div class="quote-share">
+    <button id="swap-copy-quote" type="button">Copy quote summary</button>
+    <p id="swap-copy-status" class="help-text" role="status" aria-live="polite"></p>
+    <textarea id="swap-copy-fallback" aria-label="Quote summary text" readonly rows="9" hidden></textarea>
+  </div>
   <p class="help-text">The quote clears after 30 seconds, an edit, or a tab switch.</p>
 </section>
 <div class="trading-gate"><button type="button" id="swap-trade" disabled aria-describedby="swap-gate">Trading · not open yet</button><p id="swap-gate">Wallet and transaction acceptance must pass before trading opens. An available quote does not open trading.</p></div>

@@ -14,6 +14,23 @@ export const QUOTE_PAIRS = Object.freeze([
   [SOL, GFOF], [GFOF, SOL], [SOL, USDC], [USDC, SOL], [GFOF, USDC], [USDC, GFOF]
 ].map(([input, output]) => Object.freeze({id: input.id + ':' + output.id, input, output})));
 
+export function quoteLinkForMint(mint) {
+  const pair = QUOTE_PAIRS.find(pair => pair.input === SOL &&
+    pair.output.mint === (mint === SOL.mint ? GFOF.mint : mint));
+  if (!pair) return null;
+  const query = new URLSearchParams({inputMint: pair.input.mint, outputMint: pair.output.mint});
+  return '/swap?' + query.toString();
+}
+
+export function quotePairFromSearch(search) {
+  const parameters = new URLSearchParams(search);
+  if (!parameters.has('inputMint') && !parameters.has('outputMint')) return {state: 'none'};
+  if (parameters.getAll('inputMint').length !== 1 || parameters.getAll('outputMint').length !== 1) return {state: 'invalid'};
+  const pair = QUOTE_PAIRS.find(pair => pair.input.mint === parameters.get('inputMint') &&
+    pair.output.mint === parameters.get('outputMint'));
+  return pair ? {state: 'selected', pair} : {state: 'invalid'};
+}
+
 // Versioned local chain/provider registrations. No other chain is active.
 export const SWAP_CATALOG=createSwapCatalog({
  chains:[{id:SOLANA_CHAIN_ID,name:'Solana mainnet',adapterId:'solana-v0'}],
