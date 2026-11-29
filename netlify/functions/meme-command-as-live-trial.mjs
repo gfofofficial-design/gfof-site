@@ -26,7 +26,7 @@ const headers = {
 };
 
 export const config = {
-  path: [control + ':step', MEME_COMMAND_AS_PATH + '/:step'],
+  path: ['/private/as-live-api/:step', '/private/meme-command-as/:step'],
   method: 'POST',
 };
 
