@@ -20,8 +20,8 @@ const delivery = 'https://demo.replicate.delivery/fixture.png';
 const generateEndpoint = `https://api.replicate.com/v1/models/${LIVE_REVIEW_MODEL}/predictions`;
 const inspectEndpoint = `https://api.replicate.com/v1/predictions/${predictionId}`;
 const moderateEndpoint = 'https://api.openai.com/v1/moderations';
-const replica = 'fictional-replicate-binding';
-const moderator = 'fictional-moderation-binding';
+const replica = 'r8_' + 'x'.repeat(37);
+const moderator = 'sk-proj-fictional-moderation-binding';
 
 function providerFixture({pending = false, blocked = false, prediction = {}, host = delivery, failed = false} = {}) {
   const calls = [];
@@ -75,15 +75,15 @@ function session(id = owner, deployId = deploy) {
   };
 }
 
-function fixture({policy = {}, provider = {}, missingApproval = false, omitCredentials = false, failFirstClosure = false} = {}) {
+function fixture({policy = {}, provider = {}, missingApproval = false, omitCredentials = false, swapCredentials = false, failFirstClosure = false} = {}) {
   let current;
   let now = startsAt + 20 * minute;
   let accesses = 0;
   const approval = {commit, reviewer: sha(owner), billingProof: paymentProof, currency: 'USD', price: 12_000,
     total: 12_960, includedCredits: 1, autoRecharge: false, autoReload: false, opensAt: startsAt, closesAt: startsAt + 30 * minute,
     ...policy};
-  const env = {'FEDERATION_AS_LIVE_REPLICATE_TOKEN': omitCredentials ? undefined : replica,
-    'FEDERATION_AS_LIVE_MODERATION_TOKEN': moderator,
+  const env = {'FEDERATION_AS_LIVE_REPLICATE_TOKEN': omitCredentials ? undefined : swapCredentials ? moderator : replica,
+    'FEDERATION_AS_LIVE_MODERATION_TOKEN': swapCredentials ? replica : moderator,
     'FEDERATION_AS_LIVE_APPROVAL': missingApproval ? undefined : JSON.stringify(approval)};
   const fakeProvider = providerFixture(provider);
   const operator = session();
@@ -148,9 +148,9 @@ test('signed-out, production, foreign owner, mutable origin and wrong deploy req
   assert.equal(run.fakeProvider.calls.length, 0);
 });
 
-test('missing billing proof, cost over the cap, recharge on and runtime credentials missing all fail closed', async () => {
+test('unproved billing and missing or swapped credentials fail before any provider call', async () => {
   for (const options of [{missingApproval: true}, {policy: {total: 100_001}}, {policy: {autoReload: true}},
-    {policy: {currency: 'EUR'}}, {policy: {billingProof: ''}}, {omitCredentials: true}]) {
+    {policy: {currency: 'EUR'}}, {policy: {billingProof: ''}}, {omitCredentials: true}, {swapCredentials: true}]) {
     const run = fixture(options);
     assert.equal((await run.control('admit')).status, 404);
     assert.equal(run.record, undefined);

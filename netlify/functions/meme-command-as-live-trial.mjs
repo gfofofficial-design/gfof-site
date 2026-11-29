@@ -18,7 +18,8 @@ const minute = 60_000;
 const hash = /^[a-f0-9]{64}$/;
 const deployId = /^[a-f0-9]{24}$/;
 const commitId = /^[a-f0-9]{40}$/;
-const token = /^[A-Za-z0-9_-]{8,512}$/;
+const replicateKey = /^r8_[A-Za-z0-9_-]{37}$/;
+const moderationKey = /^sk-proj-[A-Za-z0-9_-]{24,504}$/;
 const sha = value => createHash('sha256').update(value).digest('hex');
 const headers = {
   'Cache-Control': 'private, no-store', 'Netlify-CDN-Cache-Control': 'no-store', Vary: 'Cookie',
@@ -57,7 +58,7 @@ function approvalFor(raw, binding, at) {
 function matchesSession(record, scope, session) {
   const row = record?.metadata;
   return Boolean(row && typeof record.etag === 'string' && record.etag && row.deploy === scope.deploy && row.reviewer === scope.reviewer &&
-    row.billingProof === scope.billingProof && row.requestDigest === scope.requestDigest && token.test(session ?? '') &&
+    row.billingProof === scope.billingProof && row.requestDigest === scope.requestDigest && hash.test(session ?? '') &&
     row.session === sha(session));
 }
 
@@ -101,7 +102,7 @@ export async function handleLiveTrial(request, context, {
     function credentials() {
       const replicateToken = readEnvironment('FEDERATION_AS_LIVE_REPLICATE_TOKEN');
       const moderationToken = readEnvironment('FEDERATION_AS_LIVE_MODERATION_TOKEN');
-      if (!token.test(replicateToken ?? '') || !token.test(moderationToken ?? '') || replicateToken === moderationToken) {
+      if (!replicateKey.test(replicateToken ?? '') || !moderationKey.test(moderationToken ?? '')) {
         throw Error('trial_credential_binding_unproved');
       }
       return {replicateToken, moderationToken};
