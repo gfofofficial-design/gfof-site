@@ -1,6 +1,7 @@
 import {CreatorGenerationStore} from '../../workers/creator-budget-review/generation-store.mjs';
 import {createCreatorGenerationService, MAX_CREATOR_PROMPT_BYTES} from '../../workers/creator-budget-review/generation-service.mjs';
 import {CreatorPrivateImageStore} from '../../workers/creator-budget-review/private-image-store.mjs';
+import {AS_IMAGE_RESULT_HEADER} from '../../workers/creator-budget-review/meme-command-as.mjs';
 import {createOpenAiImageAdapter} from './creator-openai-images.mjs';
 import {createOpenAiCreatorModeration} from './creator-openai-moderation.mjs';
 
@@ -51,6 +52,12 @@ export function createCreatorPrivatePreview({
       try {
         if (isEnabled() !== true) return unavailable();
         const first = await service.status(input, evidence);
+        if (first.state === 'uncertain') {
+          const observedAt = clock();
+          if (Number.isSafeInteger(observedAt) && observedAt < adapter.pricing.expiresAt && isEnabled() === true) {
+            return new Response(null, {status: 404, headers: {...privateHeaders, [AS_IMAGE_RESULT_HEADER]: 'unconfirmed'}});
+          }
+        }
         if (first.state !== 'succeeded') return unavailable();
         const asset = images.load(first.resultRef);
         if (!asset) return unavailable();

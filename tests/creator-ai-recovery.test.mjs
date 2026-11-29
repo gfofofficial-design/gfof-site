@@ -602,6 +602,40 @@ test('expiry during a private attachment read discards the loaded bytes', async 
   assert.equal((await response.arrayBuffer()).byteLength, 0);
 });
 
+test('an unconfirmed image result is visible only to the active owner of the matching request', async t => {
+  const run = privatePreviewFixture(t, {durable: true});
+  const prepared = await preparedRequest(run.preview);
+  run.state.usage = undefined;
+  assert.equal((await run.preview.generate(prepared, 'member')).state, 'uncertain');
+  const reopened = run.reopen();
+  const request = statusRequest(prepared);
+  const owner = await reopened.readImage(request, 'member');
+  assert.equal(owner.status, 404);
+  assert.equal(owner.headers.get('X-Federation-Image-Result'), 'unconfirmed');
+  assert.equal(owner.headers.get('Cache-Control'), 'private, no-store');
+  assert.equal((await owner.arrayBuffer()).byteLength, 0);
+  for (const response of [
+    await reopened.readImage(request, 'other member'),
+    await reopened.readImage(request, 'signed out'),
+    await reopened.readImage({...request, requestDigest: hex(900)}, 'member'),
+  ]) {
+    assert.equal(response.status, 404);
+    assert.equal(response.headers.get('X-Federation-Image-Result'), null);
+  }
+  const member = run.sessions.get('member');
+  run.sessions.delete('member');
+  assert.equal((await reopened.readImage(request, 'member')).headers.get('X-Federation-Image-Result'), null);
+  run.sessions.set('member', member);
+  run.state.enabled = false;
+  assert.equal((await reopened.readImage(request, 'member')).headers.get('X-Federation-Image-Result'), null);
+  run.state.enabled = true;
+  // The session can outlive the reviewed price and request window.
+  member.expiresAt = imageSettings.expiresAt + 60_000;
+  run.state.now = imageSettings.expiresAt;
+  assert.equal((await reopened.readImage(request, 'member')).headers.get('X-Federation-Image-Result'), null);
+  assert.deepEqual(run.calls, ['prompt', 'generate']);
+});
+
 test('a partial chunk write rolls back and altered chunks cannot recreate the saved asset', t => {
   const storage = fixture();
   t.after(() => storage.db.close());
