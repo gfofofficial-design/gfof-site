@@ -1,7 +1,7 @@
 export const MEME_COMMAND_AS_PATH = '/private/meme-command-as';
 export const AS_IMAGE_RESULT_HEADER = 'X-Federation-Image-Result';
 
-export function mountMemeCommandAs(form, useGeneratedImage, requestPath = MEME_COMMAND_AS_PATH) {
+export function mountMemeCommandAs(form, useGeneratedImage, requestPath = MEME_COMMAND_AS_PATH, fetcher = fetch) {
   const concept = form.elements.namedItem('concept');
   const button = form.querySelector('button[type="submit"]');
   const status = form.querySelector('[role="status"]');
@@ -10,7 +10,7 @@ export function mountMemeCommandAs(form, useGeneratedImage, requestPath = MEME_C
   let requestDigest;
 
   function post(step, input, timeout) {
-    return fetch(requestPath + '/' + step, {
+    return fetcher(requestPath + '/' + step, {
       method: 'POST',
       credentials: 'same-origin',
       cache: 'no-store',

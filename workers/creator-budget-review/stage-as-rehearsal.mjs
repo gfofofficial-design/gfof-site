@@ -35,3 +35,21 @@ await mkdir(output, {recursive: true});
 await writeFile(new URL('index.html', output), content, {flag: 'wx'});
 await copyFile(new URL('as-rehearsal-browser.mjs', worker), new URL('check.mjs', output));
 await copyFile(new URL('meme-command-as.mjs', worker), new URL('image-client.mjs', output));
+
+for (const [scenario, title] of [['before-cutoff', 'Before cutoff'], ['after-cutoff', 'After cutoff']]) {
+  const destination = new URL('spoken/' + scenario + '/', output);
+  const spokenForm = form
+    .replace('id="meme-command-as-form"', 'id="meme-command-as-form" data-scenario="' + scenario + '"')
+    .replace('Generate an image in Meme Command', title)
+    .replace('Describe your image. Generate with AS sends the description to OpenAI. Keep personal information out of your description.',
+      'Use the fictional image idea shown below. This replay runs in your browser with a simulated result.')
+    .replace(' required></textarea>', ' required>A tiny cat pilots a cardboard rocket.</textarea>');
+  const spokenPage = editor
+    .replace(/<title>[^<]+<\/title>/, '<title>Meme Command · ' + title + '</title>')
+    .replace("img-src 'self' blob:; base-uri 'none'", "img-src 'self' blob:; connect-src 'none'; base-uri 'none'")
+    .replace('</head>', '<meta name="robots" content="noindex, nofollow"><script type="module" src="/private/as-rehearsal/spoken/replay.mjs"></script></head>')
+    .replace('<summary>AS prompt builder</summary>', '<summary>AS image creation and prompt builder</summary>' + spokenForm);
+  await mkdir(destination, {recursive: true});
+  await writeFile(new URL('index.html', destination), spokenPage, {flag: 'wx'});
+}
+await copyFile(new URL('as-spoken-replay.mjs', worker), new URL('spoken/replay.mjs', output));
