@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'">
-  <title>The Wrong Moon · Federation Alliance</title>
+  <title>Meme Command · Federation Alliance</title>
   <meta name="description" content="Make a Federation meme with your own image, choose a format, build an AI prompt and prepare a creative challenge for a member or project.">
   <link rel="canonical" href="https://galacticfederation.co/alliance-wrong-moon">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://galacticfederation.co/alliance-wrong-moon">
-  <meta property="og:title" content="The Wrong Moon · Federation Alliance">
-  <meta property="og:description" content="Two tugs. One very wrong moon. Admiral Voss wants your incident report.">
-  <meta property="og:image" content="https://galacticfederation.co/assets/federation/fed-alliance-wrong-moon.jpg">
+  <meta property="og:title" content="Meme Command · Federation Alliance">
+  <meta property="og:description" content="A giant button, a nervous crew and your punchline. Make a Federation meme.">
+  <meta property="og:image" content="https://galacticfederation.co/assets/federation/fed-meme-command.jpg">
   <meta property="og:image:width" content="1536">
   <meta property="og:image:height" content="1024">
-  <meta property="og:image:alt" content="Two small space tugs hauling an oversized moon to Federation Station.">
+  <meta property="og:image:alt" content="A robot reaches for a giant glowing button as two astronauts watch. One holds popcorn.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/assets/federation/fed-tokens.css">
   <link rel="stylesheet" href="/assets/federation/fed-alliance-wrong-moon.css">
@@ -30,11 +30,11 @@
   <main id="main" tabindex="-1">
     <div class="studio">
       <div class="brief">
-        <h1>The Wrong Moon</h1>
-        <p>Two tug crews hauled the wrong moon back to Federation Station. Admiral Voss wants an explanation. Give him your best one-line excuse.</p>
+        <h1>Meme Command</h1>
+        <p>The robot found a giant button. The crew brought popcorn. Give this moment a caption.</p>
       </div>
       <figure class="frame">
-        <img id="moon-art" src="/assets/federation/fed-alliance-wrong-moon.jpg" width="1536" height="1024" alt="Two small space tugs tow a cratered moon toward a docking ring far too small for it.">
+        <img id="moon-art" src="/assets/federation/fed-meme-command.jpg" width="1536" height="1024" alt="A robot reaches for a giant glowing button as two astronauts watch. One holds popcorn.">
         <canvas id="moon-preview" role="img" hidden></canvas>
       </figure>
       <div class="editor">
@@ -44,10 +44,10 @@
             <input id="moon-image" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="moon-image-help moon-image-status">
             <p class="help" id="moon-image-help">JPG, PNG or WebP, up to 10 MB. Your image stays in this browser until you choose to share it.</p>
             <p class="status" id="moon-image-status" role="status"></p>
-            <button type="button" id="moon-image-reset" hidden>Use the Wrong Moon image</button>
+            <button type="button" id="moon-image-reset" hidden>Use the Meme Command image</button>
           </div>
           <label for="moon-caption">Your caption</label>
-          <input id="moon-caption" type="text" maxlength="90" dir="auto" placeholder="It followed us home, sir." aria-describedby="caption-help">
+          <input id="moon-caption" type="text" maxlength="90" dir="auto" placeholder="The button said optional." aria-describedby="caption-help">
           <p class="help" id="caption-help"><span id="moon-caption-count">Up to 90 characters.</span> <span id="moon-limit-note" role="status">You choose what to share.</span></p>
           <details class="creator-disclosure">
             <summary>Format and style</summary>
@@ -64,7 +64,7 @@
             Include the meme maker’s web address
           </label>
           <div class="image-actions">
-            <a class="save" id="moon-save" role="link" aria-disabled="true" download="the-wrong-moon.jpg">Save my meme</a>
+            <a class="save" id="moon-save" role="link" aria-disabled="true" download="meme-command.jpg">Save my meme</a>
             <button type="button" id="moon-share-image" hidden>Share image</button>
             <button type="button" id="moon-copy" hidden>Copy caption and link</button>
           </div>
@@ -84,7 +84,7 @@
             <textarea id="moon-share-text" rows="4" dir="auto" readonly></textarea>
           </details>
         </div>
-        <a class="template" download="the-wrong-moon-template.jpg" href="/assets/federation/fed-alliance-wrong-moon.jpg">Download the blank image</a>
+        <a class="template" download="meme-command-template.jpg" href="/assets/federation/fed-meme-command.jpg">Download the blank image</a>
         <p id="moon-status" class="status" role="status"></p>
         <noscript><p>Open the blank image in your favorite meme editor to add your caption.</p></noscript>
       </div>

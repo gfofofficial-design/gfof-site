@@ -28,7 +28,7 @@ The Federation's three stated pillars are transparency (on-chain, not rhetorical
 
 ## Public guest tools
 
-- [Make a meme](https://galacticfederation.co/alliance-wrong-moon) lets a guest caption, save and share The Wrong Moon. A member profile is optional for exploring the Federation.
+- [Make a meme](https://galacticfederation.co/alliance-wrong-moon) opens Meme Command, where guests can caption, save and share a meme. A member profile is optional for exploring the Federation.
 - [Command Deck](https://galacticfederation.co/command-deck) offers read-only wallet balances and links to token research and indicative quotes.
 - [Dossier Structure Lens](https://dossiertrack.co/token-structure) inspects a Solana mint on request. Reports distinguish sourced observations from unknowns.
 - [Federation Alliance](https://galacticfederation.co/alliance) lists public project activities and participation information. Proposed challenges open when the hosts publish arrangements.

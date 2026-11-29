@@ -44,6 +44,7 @@ test('the community directory opens the guest meme and its return link focuses t
 function moonFixture() {
   const elements = new Map();
   const document = {querySelector(selector) {
+    if (selector === 'h1') return {textContent: 'Meme Command'};
     assert.equal(selector, 'link[rel="canonical"]');
     return {href: moonPage};
   }, getElementById(id) {
@@ -70,7 +71,7 @@ function moonFixture() {
   };
   Object.assign(get('moon-art'), {complete: true, naturalHeight: 1024, naturalWidth: 1536, alt: 'Two space tugs.'});
   Object.assign(get('moon-address'), {checked: true, value: makerAddress});
-  get('moon-save').download = 'the-wrong-moon.jpg';
+  get('moon-save').download = 'meme-command.jpg';
   class ClipboardItem { constructor(data) { this.data = data; } }
   document.defaultView = {getComputedStyle: () => ({direction: 'ltr'}), navigator: {}, File, ClipboardItem};
   return {document, get, encoded, pngEncodes, drawn, canvas};
@@ -441,7 +442,7 @@ test('guests can share in plain text without waiting for art or posting their ca
   const input = get('moon-caption');
   input.value = '  Voss ordered the 🌕 & signed for it.  ';
   input.input();
-  const expected = input.value.trim() + '\n\nThe Wrong Moon · Federation Alliance\n' + moonPage;
+  const expected = input.value.trim() + '\n\nMeme Command · Federation Alliance\n' + moonPage;
   assert.equal(get('moon-share-text').value, expected);
   assert.equal(get('moon-share').hidden, false);
   assert.equal(get('moon-save')['aria-disabled'], 'true');
@@ -498,7 +499,7 @@ test('Share image opens only on click and uses the same JPEG as the latest downl
   assert.equal(sent.files.length, 1);
   const [file] = sent.files;
   assert.ok(file instanceof File);
-  assert.equal(file.name, 'the-wrong-moon.jpg');
+  assert.equal(file.name, 'meme-command.jpg');
   assert.equal(file.type, 'image/jpeg');
   assert.deepEqual(await file.arrayBuffer(), await jpeg.arrayBuffer());
   assert.deepEqual(await file.arrayBuffer(), await resolveObjectURL(get('moon-save').href).arrayBuffer());

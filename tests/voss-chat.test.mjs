@@ -97,6 +97,7 @@ test('account guidance supports existing email sign-in without requesting creden
 test('guest questions return reviewed answers with the relevant public destination', async () => {
   for (const [question, page] of [
     ['How do I make a meme?', '/alliance-wrong-moon'],
+    ['Where is Meme Command?', '/alliance-wrong-moon'],
     ['How do I bring my project?', '/alliance-pilot-briefs'],
     ['How do we submit our project?', '/alliance-pilot-briefs'],
     ['How do I make a meme or bring my project?', '/alliance-wrong-moon']
@@ -107,6 +108,9 @@ test('guest questions return reviewed answers with the relevant public destinati
     assert.equal(body.sourcePage, page);
     assert.match(body.reply, /as a guest/);
     assert.equal(body.reviewedOn, page === '/alliance-wrong-moon' ? '2026-11-28' : '2026-11-18');
+    if (page === '/alliance-wrong-moon') {
+      assert.match(body.reply, /Meme Command/);
+    }
     if (page === '/alliance-pilot-briefs') {
       assert.match(body.reply, /^Start with the project challenge briefs/);
       assert.match(body.reply, /private review/);
