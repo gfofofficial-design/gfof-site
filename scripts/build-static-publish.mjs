@@ -84,5 +84,9 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   if (asRehearsalPreview) {
     await import('../workers/creator-budget-review/stage-as-rehearsal.mjs');
     console.log('Staged the protected AS rehearsal and both spoken replays.');
+    if (process.env.FEDERATION_AS_LIVE_BUILD === 'replicate-20261129') {
+      await import('../workers/creator-budget-review/stage-as-live-trial.mjs');
+      console.log('Staged the single-use AS test and immutable deploy binding.');
+    }
   }
 }

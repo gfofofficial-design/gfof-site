@@ -20,6 +20,11 @@
   external_node_modules = ["sharp"]
   included_files = ["node_modules/@img/sharp-linux-x64/**", "node_modules/@img/sharp-libvips-linux-x64/**"]
 
+[functions.meme-command-as-live-trial]
+  node_bundler = "esbuild"
+  external_node_modules = ["sharp"]
+  included_files = ["node_modules/@img/sharp-linux-x64/**", "node_modules/@img/sharp-libvips-linux-x64/**"]
+
 # ─── Security headers (applied to every response) ───
 [[headers]]
   for = "/*"
