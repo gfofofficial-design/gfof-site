@@ -24,7 +24,7 @@ const unavailable = (status = 404) => new Response(null, {status, headers: JSON_
 const json = data => Response.json(data, {headers: JSON_HEADERS});
 
 export const config = {
-  path: [ROOT + '/:step', MEME_COMMAND_AS_PATH + '/:scenario/:step'],
+  path: ['/private/as-rehearsal-api/:step', '/private/meme-command-as/:scenario/:step'],
   method: 'POST',
 };
 
