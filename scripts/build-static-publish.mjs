@@ -71,4 +71,7 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
   const files=await buildStaticPublish(root,{requireCanonicalHome:true});
   console.log('Prepared '+files.length+' public files in dist/.');
+  if (process.env.CONTEXT === 'deploy-preview' && process.env.BRANCH === 'review/as-simulated-20261129') {
+    await import('../workers/creator-budget-review/stage-as-rehearsal.mjs');
+  }
 }

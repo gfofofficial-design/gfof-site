@@ -1,6 +1,6 @@
 export const MEME_COMMAND_AS_PATH = '/private/meme-command-as';
 
-export function mountMemeCommandAs(form, useGeneratedImage) {
+export function mountMemeCommandAs(form, useGeneratedImage, requestPath = MEME_COMMAND_AS_PATH) {
   const concept = form.elements.namedItem('concept');
   const button = form.querySelector('button[type="submit"]');
   const status = form.querySelector('[role="status"]');
@@ -9,7 +9,7 @@ export function mountMemeCommandAs(form, useGeneratedImage) {
   let requestDigest;
 
   async function post(step, input, timeout) {
-    const response = await fetch(MEME_COMMAND_AS_PATH + '/' + step, {
+    const response = await fetch(requestPath + '/' + step, {
       method: 'POST',
       credentials: 'same-origin',
       cache: 'no-store',
