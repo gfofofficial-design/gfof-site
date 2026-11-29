@@ -133,7 +133,7 @@ function connectBuilder(document, prefix, fields, build) {
       }
       result.hidden = false;
       if(prefix==='creator-challenge')updateSocialLinks(document,'creator-challenge-social',output.value);
-      status.textContent = prefix === 'creator-ai' ? 'Your prompt is ready to copy into your AI tool.' :
+      status.textContent = prefix === 'creator-ai' ? 'Your AS prompt is ready. Copy it to use in ChatGPT or another image tool.' :
         'Challenge proposal ready. Share it to agree the rules.';
       output.focus();
       output.setSelectionRange(0, 0);
@@ -157,7 +157,7 @@ function connectBuilder(document, prefix, fields, build) {
         timeout = setTimeout(() => reject(new Error('Copy timed out')),5000);
       });
       await Promise.race([clipboard.writeText(text),interrupted]);
-      if (current()) status.textContent = 'Copied. Choose where to share it.';
+      if (current()) status.textContent = prefix === 'creator-ai' ? 'AS prompt copied.' : 'Copied. Choose where to share it.';
     } catch {
       if (!current()) return;
       status.textContent = 'Select and copy the text below.';
