@@ -675,13 +675,13 @@
         <span class="fed-sysrow__coord">COMMAND INTELLIGENCE LIAISON</span>
       </div>
     </div>
-    <p class="fed-system fed-system--wide">FEDERATION GUIDE // AI CHAT + DIRECT PATHS</p>
+    <p class="fed-system fed-system--wide">FEDERATION GUIDE // AS CHAT + DIRECT PATHS</p>
     <div class="fed-voss-modes" role="group" aria-label="Communication mode">
       <button type="button" data-voss-mode="command" aria-pressed="true">Command</button>
       <button type="button" data-voss-mode="intelligence" aria-pressed="false">Intelligence</button>
       <button type="button" data-voss-mode="transmission" aria-pressed="false">Lore</button>
     </div>
-    <p class="fed-voss-mode-note" data-voss-mode-note>Common answers use reviewed copy; other questions may use AI. Open the linked pages for the latest status.</p>
+    <p class="fed-voss-mode-note" data-voss-mode-note>Common answers use reviewed copy; other questions may use AS. Open the linked pages for the latest status.</p>
     <div class="fed-voss-log" data-voss-log role="log" aria-live="polite" aria-label="Conversation with Admiral Voss">
       <p class="fed-voss-message fed-voss-message--assistant">Welcome aboard. What would you like to make, explore or verify?</p>
     </div>
@@ -692,7 +692,7 @@
     </div>
     <details class="fed-voss-direct">
       <summary>Explore without chat</summary>
-    <nav class="fed-voss-paths" aria-label="Explore with Voss without using AI chat">
+    <nav class="fed-voss-paths" aria-label="Explore with Voss without using AS chat">
       <a href="/alliance-wrong-moon"><strong>Make a meme</strong><span>Use Meme Command as a guest.</span></a>
       <a href="/alliance-pilot-briefs"><strong>Bring your project</strong><span>Read a creative, research or builder challenge brief.</span></a>
       <a href="/journey/voss-briefing.html"><strong>Play the First Briefing</strong><span>A short choice-based mission about claims and evidence →</span></a>
@@ -708,7 +708,7 @@
       <input id="voss-message" data-voss-input type="text" maxlength="500" autocomplete="off" placeholder="Transmit a question…" required>
       <button type="submit" data-voss-send>Send</button>
     </form>
-    <p class="fed-voss-disclaimer">Common questions use reviewed replies. Other questions may go to an external AI provider. Keep personal information and wallet secrets private.</p>
+    <p class="fed-voss-disclaimer">Common questions use reviewed replies. Other questions may go to an external model provider. Keep personal information and wallet secrets private.</p>
   </div>
 </aside>
 
@@ -776,7 +776,7 @@ window.FED_SHELL_CONFIG = {
   var mode = 'command';
   var loading = false;
   var modeNotes = {
-    command: 'Common answers use reviewed copy; other questions may use AI. Open the linked pages for the latest status.',
+    command: 'Common answers use reviewed copy; other questions may use AS. Open the linked pages for the latest status.',
     intelligence: 'Analysis of published research and operating systems — without speculation.',
     transmission: 'Federation lore and narrative, clearly separated from project facts.'
   };
@@ -844,7 +844,7 @@ window.FED_SHELL_CONFIG = {
       if (data && (data.source === 'reviewed_brief' || data.source === 'ai')) {
         var source = document.createElement('small');
         source.className = 'fed-voss-message__source';
-        source.textContent = data.source === 'reviewed_brief' ? 'Reviewed briefing' : 'AI answer · check source pages';
+        source.textContent = data.source === 'reviewed_brief' ? 'Reviewed briefing' : 'AS answer · check source pages';
         if (data.source === 'reviewed_brief' && /^\d{4}-\d{2}-\d{2}$/.test(data.reviewedOn)) {
           var reviewDate = new Date(data.reviewedOn + 'T00:00:00Z');
           if (Number.isFinite(reviewDate.getTime())) {

@@ -6,7 +6,7 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'">
   <title>Meme Command · Federation Alliance</title>
-  <meta name="description" content="Make a Federation meme with your own image, choose a format, build an AI prompt and prepare a creative challenge for a member or project.">
+  <meta name="description" content="Make a Federation meme with your own image, choose a format, build an AS prompt and prepare a creative challenge for a member or project.">
   <link rel="canonical" href="https://galacticfederation.co/alliance-wrong-moon">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://galacticfederation.co/alliance-wrong-moon">
@@ -90,25 +90,25 @@
       </div>
     </div>
     <section class="creator-workbench" aria-labelledby="creator-tools-title">
-      <div class="creator-heading"><p class="creator-kicker">FEDERATION / CREATOR TOOLS</p><h2 id="creator-tools-title">Create something worth sharing.</h2><p>Build an AI brief or invite a member or project into a creative challenge.</p></div>
+      <div class="creator-heading"><p class="creator-kicker">FEDERATION / CREATOR TOOLS</p><h2 id="creator-tools-title">Create something worth sharing.</h2><p>Build an AS prompt or invite a member or project into a creative challenge.</p></div>
       <div class="creator-tools-grid">
         <details class="creator-tool" id="ai-brief-tool">
-          <summary>Create with AI</summary>
-          <p class="help">Build a prompt for your AI tool. Copy it into ChatGPT or another image tool, then upload your finished image above.</p>
+          <summary>AS prompt builder</summary>
+          <p class="help">Build a prompt, copy it into ChatGPT or another image tool, then upload the finished image to this editor.</p>
           <form id="creator-ai-form" novalidate hidden>
             <label for="creator-ai-concept">What are you creating?</label><textarea id="creator-ai-concept" maxlength="500" rows="3" placeholder="A tiny shuttle delivering a moon-sized pizza to Federation Station" required></textarea>
             <div class="creator-fields">
               <div><label for="creator-ai-format">Creative format</label><select id="creator-ai-format"><option value="meme">Meme</option><option value="poster">Community poster</option><option value="story">Short comic concept</option><option value="caption">Caption ideas</option></select></div>
               <div><label for="creator-ai-tone">Tone</label><select id="creator-ai-tone"><option value="playful">Playful</option><option value="cinematic">Cinematic</option><option value="clever">Clever and understated</option></select></div>
             </div>
-            <button type="submit" class="creator-primary">Build AI prompt</button>
+            <button type="submit" class="creator-primary">Build AS prompt</button>
             <p id="creator-ai-status" class="status" role="status"></p>
             <div id="creator-ai-result" hidden>
-              <label for="creator-ai-output">Your AI prompt</label><textarea id="creator-ai-output" readonly rows="9"></textarea>
+              <label for="creator-ai-output">Your AS prompt</label><textarea id="creator-ai-output" readonly rows="9"></textarea>
               <div class="creator-actions"><button type="button" id="creator-ai-copy">Copy prompt</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT <span class="sr-only">(opens a new tab)</span></a></div>
             </div>
           </form>
-          <p class="help">The brief is built on your device. AI generation happens in the service you choose, under its own account and usage terms.</p>
+          <p class="help">The prompt is built on your device. In-editor image generation is currently off. ChatGPT and other image tools use their own accounts and terms.</p>
         </details>
         <details class="creator-tool" id="creator-challenge-tool">
           <summary>Challenge a member or project</summary>

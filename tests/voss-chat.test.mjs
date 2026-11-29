@@ -69,7 +69,7 @@ test('dashboard answer points to the released route and keeps public accounts cl
 test('Lens answer describes the live free guide and keeps model selection disabled',async()=>{
  const {body}=await ask('How does the Dossier Lens report guide work?');
  assert.equal(body.source,'reviewed_brief');assert.match(body.reply,/https:\/\/dossiertrack.co\/token-structure\b/);
- assert.match(body.reply,/without an AI model/);assert.match(body.reply,/prepared but disabled/);
+ assert.match(body.reply,/without an external model/);assert.match(body.reply,/prepared but disabled/);
  assert.match(body.reply,/not proof of token safety/);assert.match(body.reply,/paid tiers remain closed/);
 });
 test('lock answer separates dated current-mint schedule from historical mint',async()=>{
@@ -126,6 +126,7 @@ test('released creator, image-assistance and social guidance never reads a model
   globalThis.fetch=async()=>{calls++;throw Error('No provider request expected');};
   try {
     for(const question of ['Can I generate an image here?','Can I create a poster with AI?',
+      'How do I use the AS prompt for a meme?', 'Does Meme Command use ChatGPT?',
       'How do I share to X?','How do I share my meme on Telegram?',
       'Can I challenge another member?','Can we wager GFOF on a challenge?',
       'How do I stake in a meme challenge?']) {
@@ -133,7 +134,10 @@ test('released creator, image-assistance and social guidance never reads a model
       assert.equal(status,200);assert.equal(body.source,'reviewed_brief');
       assert.equal(body.sourcePage,'/alliance-wrong-moon');
       assert.equal(body.reviewedOn,'2026-11-28');
-      if(/image|poster/.test(question))assert.match(body.reply,/Direct image generation.*not connected/);
+      if(/image|poster|AS prompt|ChatGPT/.test(question)) {
+        assert.match(body.reply,/AS prompt builder/);
+        assert.match(body.reply,/Direct image generation.*not connected/);
+      }
       if(/share/.test(question)) {
         assert.match(body.reply,/attach it in the social app/);
         assert.match(body.reply,/nothing posts automatically/);
