@@ -38,13 +38,14 @@ export function captionLines(text, measure, limit) {
   return lines;
 }
 
-export async function checkMoonImage(file) {
+export async function checkMoonImage(file, expectedType) {
   if (!file || !Number.isSafeInteger(file.size) || file.size < 1 || file.size > 10 * 1024 * 1024) {
     throw new Error('Choose an image up to 10 MB.');
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   const type = artworkSignature(bytes);
   if (!type || bytes.length !== file.size) throw new Error('Choose a JPG, PNG or WebP image.');
+  if (expectedType && expectedType !== type) throw new Error('The generated image format could not be verified.');
   const size = artworkDimensions(bytes, type);
   if (!size || size.width < 1 || size.height < 1) {
     throw new Error('This image size could not be read. Try a different JPG, PNG or WebP.');
@@ -284,42 +285,46 @@ export function mountMoonEditor(document) {
       }
     }
   });
-  if (imageControls && imagePicker && imageReset && imageStatus && supportsExport && document.defaultView.Image) {
-    imageControls.hidden = false;
-    imagePicker.addEventListener('change', async () => {
-      const file = imagePicker.files?.[0];
-      if (!file) return;
-      const request = ++imageRevision;
-      imageStatus.textContent = 'Opening your image…';
-      let objectUrl;
-      try {
-        await checkMoonImage(file);
-        if (request !== imageRevision) return;
-        const image = new document.defaultView.Image();
-        objectUrl = URL.createObjectURL(file);
-        await new Promise((resolve, reject) => {
-          image.onload = resolve;
-          image.onerror = () => reject(new Error('This image could not be opened. Try a different JPG, PNG or WebP.'));
-          image.src = objectUrl;
-        });
-        if (request !== imageRevision) return;
-        if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth > 12000
-          || image.naturalHeight > 12000 || image.naturalWidth * image.naturalHeight > 24000000) {
-          throw new Error('Choose an image up to 24 megapixels and 12,000 pixels on either side.');
-        }
-        image.alt = 'Your selected meme image.';
-        sourceImage = image;
-        imageReset.hidden = false;
-        imageStatus.textContent = 'Your image is ready. Add a caption or save it as it is.';
-        preferCopy = false;
-        render();
-      } catch (error) {
-        if (request === imageRevision) imageStatus.textContent = error.message;
-      } finally {
-        if (objectUrl) URL.revokeObjectURL(objectUrl);
-        if (request === imageRevision) imagePicker.value = '';
+  const canUseImages = imageControls && imagePicker && imageReset && imageStatus && supportsExport && document.defaultView.Image;
+  async function loadEditorImage(file, generated = false) {
+    if (!file || !canUseImages) return false;
+    const request = ++imageRevision;
+    imageStatus.textContent = generated ? 'Opening the generated image…' : 'Opening your image…';
+    let objectUrl;
+    try {
+      await checkMoonImage(file, generated ? 'image/png' : undefined);
+      if (request !== imageRevision) return false;
+      const image = new document.defaultView.Image();
+      objectUrl = URL.createObjectURL(file);
+      await new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = () => reject(new Error('This image could not be opened. Try a different JPG, PNG or WebP.'));
+        image.src = objectUrl;
+      });
+      if (request !== imageRevision) return false;
+      if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth > 12000
+        || image.naturalHeight > 12000 || image.naturalWidth * image.naturalHeight > 24000000) {
+        throw new Error('Choose an image up to 24 megapixels and 12,000 pixels on either side.');
       }
-    });
+      image.alt = generated ? 'Your generated meme image.' : 'Your selected meme image.';
+      sourceImage = image;
+      imageReset.hidden = false;
+      imageStatus.textContent = generated ? 'Generated image added. Add a caption or save it as it is.' :
+        'Your image is ready. Add a caption or save it as it is.';
+      preferCopy = false;
+      render();
+      return true;
+    } catch (error) {
+      if (request === imageRevision) imageStatus.textContent = error.message;
+      return false;
+    } finally {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      if (request === imageRevision) imagePicker.value = '';
+    }
+  }
+  if (canUseImages) {
+    imageControls.hidden = false;
+    imagePicker.addEventListener('change', () => loadEditorImage(imagePicker.files?.[0]));
     imageReset.addEventListener('click', () => {
       ++imageRevision;
       sourceImage = art;
@@ -349,6 +354,7 @@ export function mountMoonEditor(document) {
   art.addEventListener('error', render, {once: true});
   updateCaption();
   controls.hidden = false;
+  return Object.freeze({useGeneratedImage: image => loadEditorImage(image, true)});
 }
 
-if (typeof document !== 'undefined') mountMoonEditor(document);
+export const moonEditor = typeof document === 'undefined' ? undefined : mountMoonEditor(document);
