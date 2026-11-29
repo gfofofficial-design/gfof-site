@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {copyFile, mkdir, readFile, writeFile} from 'node:fs/promises';
 
-assert.equal(process.env.CONTEXT, 'deploy-preview');
+assert.equal(process.env.FEDERATION_AS_REHEARSAL, 'fictional-20261129');
 const worker = new URL('./', import.meta.url);
 const root = new URL('../../', worker);
 const output = new URL('dist/private/as-rehearsal/', root);

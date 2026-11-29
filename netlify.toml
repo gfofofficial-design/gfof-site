@@ -12,6 +12,9 @@
   # Exact security-patched build runtime. Managed Functions patching is separate.
   NODE_VERSION = "24.22.1"
 
+[context.deploy-preview.environment]
+  FEDERATION_AS_REHEARSAL = "fictional-20261129"
+
 [functions.meme-command-as-rehearsal]
   node_bundler = "esbuild"
   external_node_modules = ["sharp"]
