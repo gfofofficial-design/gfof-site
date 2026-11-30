@@ -3,8 +3,10 @@ import {createHash} from 'node:crypto';
 import test from 'node:test';
 import sharp from 'sharp';
 import {handleLiveTrial} from '../netlify/functions/meme-command-as-live-trial.mjs';
-import {runReplicateTrial} from '../netlify/lib/creator-replicate-trial.mjs';
-import {LIVE_REVIEW_CONCEPT, LIVE_REVIEW_MODEL, LIVE_REVIEW_PROMPT, LIVE_REVIEW_SITE} from '../workers/creator-budget-review/as-live-trial-scope.mjs';
+import {runWorkersAiTrial} from '../netlify/lib/creator-workers-ai-trial.mjs';
+import {
+  LIVE_REVIEW_CONCEPT, LIVE_REVIEW_MODEL, LIVE_REVIEW_PROMPT, LIVE_REVIEW_PROVIDER, LIVE_REVIEW_SITE,
+} from '../workers/creator-budget-review/as-live-trial-scope.mjs';
 
 const deploy = 'e'.repeat(24);
 const commit = 'b'.repeat(40);
@@ -14,19 +16,17 @@ const origin = `https://${deploy}--gfof.netlify.app`;
 const startsAt = Date.parse('2026-11-29T18:00:00Z');
 const minute = 60_000;
 const sha = value => createHash('sha256').update(value).digest('hex');
-const png = await sharp({create: {width: 1024, height: 1024, channels: 3, background: '#174873'}}).png().toBuffer();
-const predictionId = 'testfictionalprediction001';
-const delivery = 'https://demo.replicate.delivery/fixture.png';
-const generateEndpoint = `https://api.replicate.com/v1/models/${LIVE_REVIEW_MODEL}/predictions`;
-const inspectEndpoint = `https://api.replicate.com/v1/predictions/${predictionId}`;
+const fixtureImage = {create: {width: 1024, height: 1024, channels: 3, background: '#174873'}};
+const jpeg = await sharp(fixtureImage).withMetadata({orientation: 1}).jpeg().toBuffer();
+const accountId = 'c'.repeat(32);
+const generateEndpoint = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${LIVE_REVIEW_MODEL}`;
 const moderateEndpoint = 'https://api.openai.com/v1/moderations';
-const replica = 'r8_' + 'x'.repeat(37);
+const fluxToken = 'cfut_' + 'x'.repeat(44);
 const moderator = 'sk-proj-fictional-moderation-binding';
 
-function providerFixture({pending = false, blocked = false, prediction = {}, host = delivery, failed = false} = {}) {
+function providerFixture({blocked = false, imageBlocked = false, result = {image: jpeg.toString('base64')},
+  failed = false, status = 200} = {}) {
   const calls = [];
-  const completed = {model: LIVE_REVIEW_MODEL, id: predictionId, status: 'succeeded', version: 'hidden',
-    metrics: {model_variant: 'low', image_output_count: 1}, output: [host], ...prediction};
   return {calls, async fetcher(url, options) {
     const normalized = new Headers(options.headers);
     calls.push(url);
@@ -36,28 +36,21 @@ function providerFixture({pending = false, blocked = false, prediction = {}, hos
       const input = JSON.parse(options.body).input;
       if (typeof input === 'string') assert.equal(input, LIVE_REVIEW_PROMPT);
       else assert.match(input[0].image_url.url, /^data:image\/png;base64,/);
-      return Response.json({model: 'omni-moderation-2024-09-26', results: [{flagged: blocked}]});
+      return Response.json({model: 'omni-moderation-2024-09-26', results: [{flagged: blocked || (imageBlocked && typeof input !== 'string')}]});
     }
-    if (url === generateEndpoint) {
-      assert.equal(options.method, 'POST');
-      assert.equal(normalized.get('authorization'), `Bearer ${replica}`);
-      assert.equal(normalized.get('cancel-after'), '32s');
-      assert.equal(normalized.get('prefer'), 'wait=28');
-      assert.deepEqual(JSON.parse(options.body), {input: {prompt: LIVE_REVIEW_PROMPT, aspect_ratio: '1024x1024',
-        quality: 'low', number_of_images: 1, output_format: 'png', background: 'opaque', moderation: 'auto'}});
-      if (failed) throw Error('fixture transport failed');
-      return Response.json(pending ? {...completed, status: 'processing', output: null} : completed);
-    }
-    if (url === inspectEndpoint) {
-      assert.equal(options.method, 'GET');
-      assert.equal(normalized.get('authorization'), `Bearer ${replica}`);
-      return Response.json(completed);
-    }
-    assert.equal(url, delivery);
-    assert.equal(options.method, 'GET');
-    assert.equal(normalized.get('authorization'), null);
-    return new Response(png, {headers: {'Content-Type': 'image/png'}});
+    assert.equal(url, generateEndpoint);
+    assert.equal(options.method, 'POST');
+    assert.equal(normalized.get('authorization'), `Bearer ${fluxToken}`);
+    assert.equal(normalized.has('cf-aig-gateway-id'), false);
+    assert.deepEqual(JSON.parse(options.body), {prompt: LIVE_REVIEW_PROMPT, steps: 4});
+    if (failed) throw new DOMException('fixture response timed out', 'AbortError');
+    return Response.json({success: status === 200, result, errors: []}, {status});
   }};
+}
+
+function runProvider(fixture, mayDispatch = async () => true) {
+  return runWorkersAiTrial({accountId, cloudflareToken: fluxToken, moderationToken: moderator,
+    mayDispatch, fetcher: fixture.fetcher});
 }
 
 function session(id = owner, deployId = deploy) {
@@ -79,11 +72,12 @@ function fixture({policy = {}, provider = {}, missingApproval = false, omitCrede
   let current;
   let now = startsAt + 20 * minute;
   let accesses = 0;
-  const approval = {commit, reviewer: sha(owner), billingProof: paymentProof, currency: 'USD', price: 12_000,
-    total: 12_960, includedCredits: 1, autoRecharge: false, autoReload: false, opensAt: startsAt, closesAt: startsAt + 30 * minute,
+  const approval = {commit, reviewer: sha(owner), billingProof: paymentProof, currency: 'USD',
+    provider: LIVE_REVIEW_PROVIDER, plan: 'workers-free', accountId, total: 0, includedCredits: 1,
+    autoRecharge: false, opensAt: startsAt, closesAt: startsAt + 30 * minute,
     ...policy};
-  const env = {'FEDERATION_AS_LIVE_REPLICATE_TOKEN': omitCredentials ? undefined : swapCredentials ? moderator : replica,
-    'FEDERATION_AS_LIVE_MODERATION_TOKEN': swapCredentials ? replica : moderator,
+  const env = {'FEDERATION_AS_LIVE_CLOUDFLARE_TOKEN': omitCredentials ? undefined : swapCredentials ? moderator : fluxToken,
+    'FEDERATION_AS_LIVE_MODERATION_TOKEN': swapCredentials ? fluxToken : moderator,
     'FEDERATION_AS_LIVE_APPROVAL': missingApproval ? undefined : JSON.stringify(approval)};
   const fakeProvider = providerFixture(provider);
   const operator = session();
@@ -149,7 +143,8 @@ test('signed-out, production, foreign owner, mutable origin and wrong deploy req
 });
 
 test('unproved billing and missing or swapped credentials fail before any provider call', async () => {
-  for (const options of [{missingApproval: true}, {policy: {total: 100_001}}, {policy: {autoReload: true}},
+  for (const options of [{missingApproval: true}, {policy: {total: 1}}, {policy: {plan: 'workers-paid'}},
+    {policy: {autoRecharge: true}}, {policy: {accountId: ''}}, {policy: {provider: 'replicate'}},
     {policy: {currency: 'EUR'}}, {policy: {billingProof: ''}}, {omitCredentials: true}, {swapCredentials: true}]) {
     const run = fixture(options);
     assert.equal((await run.control('admit')).status, 404);
@@ -158,7 +153,7 @@ test('unproved billing and missing or swapped credentials fail before any provid
   }
 });
 
-test('admission and prepare bind the browser, exact concept and a single durable spend', async () => {
+test('admission and prepare bind the browser, exact concept and a single generation attempt', async () => {
   const run = fixture();
   const requestDigest = await run.admit();
   assert.equal((await run.control('admit', {caller: session()})).status, 404);
@@ -169,7 +164,7 @@ test('admission and prepare bind the browser, exact concept and a single durable
   assert.deepEqual(results.map(response => response.status).sort(), [404, 503]);
   const receipt = run.record.metadata;
   assert.equal(receipt.phase, 'stored');
-  assert.deepEqual(run.fakeProvider.calls, [moderateEndpoint, generateEndpoint, delivery, moderateEndpoint]);
+  assert.deepEqual(run.fakeProvider.calls, [moderateEndpoint, generateEndpoint, moderateEndpoint]);
   assert.equal((await run.call(image, {requestDigest}, {caller: session()})).status, 404);
   const recovered = await run.call(image, {requestDigest});
   assert.equal(recovered.status, 200);
@@ -177,7 +172,7 @@ test('admission and prepare bind the browser, exact concept and a single durable
   assert.equal(sha(Buffer.from(await recovered.arrayBuffer())), receipt.imageSHA256);
   assert.equal((await run.call(image, {requestDigest})).status, 404);
   assert.equal((await run.call(generate, {concept, requestDigest})).status, 404);
-  assert.equal(run.fakeProvider.calls.length, 4);
+  assert.equal(run.fakeProvider.calls.length, 3);
   run.afterMinutes = 22;
   assert.equal((await run.control('close')).status, 200);
   const verification = await (await run.control('verify')).json();
@@ -196,7 +191,7 @@ test('generated image expiry and the one closure continuation remove the private
   assert.equal((await run.control('close')).status, 404);
   assert.equal((await (await run.control('verify')).json()).state, 'closure_verified');
   assert.equal(JSON.parse(run.record.bytes).phase, 'closed');
-  assert.equal(run.fakeProvider.calls.length, 4);
+  assert.equal(run.fakeProvider.calls.length, 3);
 });
 
 test('a lost provider response consumes the attempt and returns the unconfirmed status on retrieval', async () => {
@@ -223,32 +218,46 @@ test('an attempt outside its time window cannot call either provider', async () 
   assert.deepEqual(run.fakeProvider.calls, []);
 });
 
-test('Replicate pending status uses at most one read and the image download omits authorization', async () => {
-  const run = providerFixture({pending: true});
-  const result = await runReplicateTrial({replicateToken: replica, moderationToken: moderator,
-    mayDispatch: async () => true, fetcher: run.fetcher});
-  assert.ok(result.bytes?.byteLength > 0);
-  assert.deepEqual(run.calls, [moderateEndpoint, generateEndpoint, inspectEndpoint, delivery, moderateEndpoint]);
-  assert.equal(result.evidence.predictionReads, 1);
+test('one inline Cloudflare JPEG becomes a metadata-free PNG with no separate download', async () => {
+  const run = providerFixture();
+  const result = await runProvider(run);
+  assert.equal(result.state, 'stored_candidate');
+  const {format, width, height, exif} = await sharp(result.bytes).metadata();
+  assert.deepEqual({format, width, height, exif}, {format: 'png', width: 1024, height: 1024, exif: undefined});
+  assert.deepEqual(run.calls, [moderateEndpoint, generateEndpoint, moderateEndpoint]);
+  assert.deepEqual(result.evidence, {moderationCalls: 2, generationCalls: 1});
 });
 
-test('foreign output and changed model or billable result shape never lead to image download', async () => {
-  for (const options of [{host: 'https://unexpected.example/asset.png'}, {prediction: {model: 'different-model'}},
-    {prediction: {metrics: {model_variant: 'high', image_output_count: 1}}}, {prediction: {output: [delivery, delivery]}}]) {
+test('quota refusal, partial and oversized responses and unexpected image formats stop without another request', async () => {
+  const png = await sharp(fixtureImage).png().toBuffer();
+  const small = await sharp(jpeg).resize(512, 512).jpeg().toBuffer();
+  for (const options of [{status: 429}, {status: 503}, {result: null}, {result: {image: 'https://unexpected.example/file'}},
+    {result: {image: [jpeg.toString('base64')]}}, {result: {image: jpeg.subarray(0, 80).toString('base64')}},
+    {result: {image: png.toString('base64')}}, {result: {image: small.toString('base64')}},
+    {result: {image: 'A'.repeat(6_000_000)}}]) {
     const run = providerFixture(options);
-    const result = await runReplicateTrial({replicateToken: replica, moderationToken: moderator,
-      mayDispatch: async () => true, fetcher: run.fetcher});
+    const result = await runProvider(run);
+    assert.equal(result.state, 'unconfirmed');
     assert.equal(result.bytes, undefined);
     assert.deepEqual(run.calls, [moderateEndpoint, generateEndpoint]);
   }
 });
 
-test('blocked prompt and lost admission permit cause zero paid provider calls', async () => {
+test('blocked prompt and lost admission permit cause zero generation calls', async () => {
   for (const blocked of [false, true]) {
     const run = providerFixture({blocked});
-    const result = await runReplicateTrial({replicateToken: replica, moderationToken: moderator,
-      mayDispatch: async () => false, fetcher: run.fetcher});
+    const result = await runProvider(run, async () => false);
     assert.equal(result.evidence.generationCalls, 0);
     assert.deepEqual(run.calls, [moderateEndpoint]);
   }
+});
+
+test('image moderation refusal omits the image and keeps the attempt spent', async () => {
+  const run = fixture({provider: {imageBlocked: true}});
+  const requestDigest = await run.admit();
+  assert.equal((await run.call(generate, {concept, requestDigest})).status, 503);
+  assert.equal(run.record.metadata.evidence.result, 'image_unavailable');
+  assert.equal((await run.call(image, {requestDigest})).status, 404);
+  assert.equal((await run.call(generate, {concept, requestDigest})).status, 404);
+  assert.deepEqual(run.fakeProvider.calls, [moderateEndpoint, generateEndpoint, moderateEndpoint]);
 });

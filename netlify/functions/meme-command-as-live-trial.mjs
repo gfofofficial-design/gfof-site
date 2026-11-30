@@ -3,22 +3,23 @@ import {createHash, randomBytes} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import buildBinding from '../lib/creator-as-live-build.mjs';
 import {createCreatorPrivateEditor} from '../lib/creator-private-editor.mjs';
-import {runReplicateTrial} from '../lib/creator-replicate-trial.mjs';
+import {runWorkersAiTrial} from '../lib/creator-workers-ai-trial.mjs';
 import bounded from '../lib/read-json-bounded.cjs';
 import {AS_IMAGE_RESULT_HEADER, MEME_COMMAND_AS_PATH} from '../../workers/creator-budget-review/meme-command-as.mjs';
 import {
-  LIVE_REVIEW_CONCEPT, LIVE_REVIEW_PRICE, LIVE_REVIEW_PROMPT, LIVE_REVIEW_SITE, LIVE_REVIEW_TOTAL_LIMIT,
+  LIVE_REVIEW_CONCEPT, LIVE_REVIEW_MODEL, LIVE_REVIEW_PROMPT, LIVE_REVIEW_PROVIDER, LIVE_REVIEW_SITE, LIVE_REVIEW_STEPS,
 } from '../../workers/creator-budget-review/as-live-trial-scope.mjs';
 
 const control = '/private/as-live-api/';
 const cookie = '__Host-as-live-review';
-const storeName = 'meme-command-one-live-replicate-20261129';
+const storeName = 'meme-command-one-live-workers-free-20261130';
 const recordKey = 'trial';
 const minute = 60_000;
 const hash = /^[a-f0-9]{64}$/;
 const deployId = /^[a-f0-9]{24}$/;
 const commitId = /^[a-f0-9]{40}$/;
-const replicateKey = /^r8_[A-Za-z0-9_-]{37}$/;
+const cloudflareAccount = /^[a-f0-9]{32}$/;
+const cloudflareKey = /^cfut_[A-Za-z0-9_-]{40,64}$/;
 const moderationKey = /^sk-proj-[A-Za-z0-9_-]{24,504}$/;
 const sha = value => createHash('sha256').update(value).digest('hex');
 const headers = {
@@ -47,9 +48,9 @@ async function within(milliseconds, operation) {
 function approvalFor(raw, binding, at) {
   const approval = JSON.parse(raw);
   if (approval?.commit !== binding.commit || !hash.test(approval.reviewer) || !hash.test(approval.billingProof) ||
-      approval.currency !== 'USD' || approval.price !== LIVE_REVIEW_PRICE || !Number.isSafeInteger(approval.total) ||
-      approval.total < approval.price || approval.total > LIVE_REVIEW_TOTAL_LIMIT || approval.includedCredits !== 1 ||
-      approval.autoRecharge !== false || approval.autoReload !== false ||
+      approval.provider !== LIVE_REVIEW_PROVIDER || approval.plan !== 'workers-free' ||
+      typeof approval.accountId !== 'string' || !cloudflareAccount.test(approval.accountId) ||
+      approval.currency !== 'USD' || approval.total !== 0 || approval.includedCredits !== 1 || approval.autoRecharge !== false ||
       !Number.isSafeInteger(approval.opensAt) || approval.closesAt !== approval.opensAt + 30 * minute ||
       at < approval.opensAt || at >= approval.closesAt) return null;
   return approval;
@@ -64,7 +65,7 @@ function matchesSession(record, scope, session) {
 
 export async function handleLiveTrial(request, context, {
   binding = buildBinding, readEnvironment = key => process.env[key], openStore = getStore,
-  clock = Date.now, fetcher = fetch, runImage = runReplicateTrial,
+  clock = Date.now, fetcher = fetch, runImage = runWorkersAiTrial,
 } = {}) {
   const url = new URL(request.url);
   const deploy = context.deploy?.id;
@@ -79,9 +80,10 @@ export async function handleLiveTrial(request, context, {
     const approval = approvalFor(readEnvironment('FEDERATION_AS_LIVE_APPROVAL'), binding, clock());
     const reviewer = sha(context.user.id);
     if (!approval || approval.reviewer !== reviewer) return unavailable();
-    const {billingProof, opensAt, closesAt} = approval;
+    const {accountId, billingProof, opensAt, closesAt} = approval;
     const accessUntil = Math.min(closesAt, userExpiresAt);
-    const requestDigest = sha(JSON.stringify([binding.commit, deploy, reviewer, billingProof, LIVE_REVIEW_PROMPT]));
+    const requestDigest = sha(JSON.stringify([binding.commit, deploy, reviewer, billingProof, accountId,
+      LIVE_REVIEW_MODEL, LIVE_REVIEW_STEPS, LIVE_REVIEW_PROMPT]));
     const scope = {deploy, reviewer, billingProof, requestDigest};
     const signal = AbortSignal.timeout(url.pathname === MEME_COMMAND_AS_PATH + '/generate' ? 58_000 : 8_000);
     const store = openStore({name: storeName, consistency: 'strong', fetch(input, init) {
@@ -100,12 +102,12 @@ export async function handleLiveTrial(request, context, {
       return record;
     };
     function credentials() {
-      const replicateToken = readEnvironment('FEDERATION_AS_LIVE_REPLICATE_TOKEN');
+      const cloudflareToken = readEnvironment('FEDERATION_AS_LIVE_CLOUDFLARE_TOKEN');
       const moderationToken = readEnvironment('FEDERATION_AS_LIVE_MODERATION_TOKEN');
-      if (!replicateKey.test(replicateToken ?? '') || !moderationKey.test(moderationToken ?? '')) {
+      if (!cloudflareKey.test(cloudflareToken ?? '') || !moderationKey.test(moderationToken ?? '')) {
         throw Error('trial_credential_binding_unproved');
       }
-      return {replicateToken, moderationToken};
+      return {accountId, cloudflareToken, moderationToken};
     }
 
     const step = url.pathname.startsWith(control) ? url.pathname.slice(control.length) : null;

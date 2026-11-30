@@ -18,7 +18,7 @@ assert(editor.includes(promptBuilder));
 assert(editor.includes(imagePolicy));
 const reviewForm = form
   .replace('Describe your image. Generate with AS sends the description to OpenAI. Keep personal information out of your description.',
-    'This protected test sends the fictional idea to OpenAI through Replicate. You can request one image, with a total cost limit of $0.10.')
+    'Cloudflare generates one image from this fictional idea. OpenAI reviews the idea and image for safety. Your caption stays in this editor.')
   .replace(' required></textarea>', ` readonly required>${LIVE_REVIEW_CONCEPT}</textarea>`);
 const controls = `<section class="creator-tool" aria-labelledby="as-live-title">
   <h3 id="as-live-title">Protected AS review</h3>
