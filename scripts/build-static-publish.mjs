@@ -5,6 +5,8 @@ import {fileURLToPath} from 'node:url';
 const publicDirectories = new Set(['.well-known','adjudication','app','arena','assets','config','docs','journey','lib','record']);
 const publicExtensions = new Set(['.html','.css','.js','.mjs','.json','.png','.jpg','.jpeg','.svg','.webp','.gif','.ico','.pdf','.txt','.xml','.md','.webmanifest','.woff','.woff2','.mp4','.mp3','.webm','.ogg','.wav','.ots']);
 const rootExtensions = new Set(['.html','.png','.jpg','.jpeg','.svg','.webp','.ico','.pdf','.txt','.xml','.md','.webmanifest']);
+const arrivalVideo = 'assets/federation/federation-arrival-20261120.mp4';
+const asRehearsalHome = 'workers/creator-budget-review/as-rehearsal-home.html';
 // These modules own server cookies, database connections or protected runtime
 // construction. Browser modules in lib/ (including the constellation) remain.
 const serverLibraryFiles = new Set([
@@ -18,7 +20,7 @@ const serverLibraryFiles = new Set([
 
 // An explicit static output keeps Netlify's server bundle outside the publish
 // directory. Public docs and timestamp evidence remain intentionally available.
-export async function buildStaticPublish(root,{requireCanonicalHome=false}={}) {
+export async function buildStaticPublish(root,{requireCanonicalHome=false,asRehearsalPreview=false}={}) {
   root=resolve(root);
   const output=join(root,'dist');
   try { if((await lstat(output)).isSymbolicLink())throw Error('Publish output must not be a symbolic link.'); }
@@ -28,6 +30,7 @@ export async function buildStaticPublish(root,{requireCanonicalHome=false}={}) {
   async function copyEntry(relative) {
     const name=relative.split('/').at(-1);
     if(relative==='lib/alliance-avatar-server'||relative==='lib/alliance-avatar-runtime'||serverLibraryFiles.has(relative))return;
+    if(asRehearsalPreview&&relative===arrivalVideo)return;
     // Installed server/vendor dependencies are never browser publication inputs.
     if(name==='node_modules')return;
     const source=join(root,relative),stat=await lstat(source);
@@ -52,8 +55,13 @@ export async function buildStaticPublish(root,{requireCanonicalHome=false}={}) {
     if(requireCanonicalHome&&!copied.includes('command-preview.html')) {
       throw Error('command-preview.html is required for the site publish build.');
     }
-    // Use the Command page for the default index and the configured root rewrite.
+    // The root rewrite and the default index both use the same entry page.
     if(copied.includes('command-preview.html')) {
+      if(asRehearsalPreview) {
+        const rehearsalHome=join(root,asRehearsalHome);
+        if(!(await lstat(rehearsalHome)).isFile())throw Error('The AS rehearsal entry must be a regular file.');
+        await cp(rehearsalHome,join(stage,'command-preview.html'));
+      }
       await cp(join(stage,'command-preview.html'),join(stage,'index.html'));
       if(!copied.includes('index.html'))copied.push('index.html');
     }
@@ -69,6 +77,16 @@ export async function buildStaticPublish(root,{requireCanonicalHome=false}={}) {
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
-  const files=await buildStaticPublish(root,{requireCanonicalHome:true});
+  const asRehearsalPreview = process.env.CONTEXT === 'deploy-preview' &&
+    process.env.REVIEW_ID === '244' && process.env.FEDERATION_AS_REHEARSAL === 'fictional-20261129';
+  const files=await buildStaticPublish(root,{requireCanonicalHome:true,asRehearsalPreview});
   console.log('Prepared '+files.length+' public files in dist/.');
+  if (asRehearsalPreview) {
+    await import('../workers/creator-budget-review/stage-as-rehearsal.mjs');
+    console.log('Staged the protected AS rehearsal and both spoken replays.');
+    if (process.env.FEDERATION_AS_LIVE_BUILD === 'workers-free-20261130') {
+      await import('../workers/creator-budget-review/stage-as-live-trial.mjs');
+      console.log('Staged the single-use AS test and immutable deploy binding.');
+    }
+  }
 }

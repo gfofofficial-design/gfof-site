@@ -12,6 +12,19 @@
   # Exact security-patched build runtime. Managed Functions patching is separate.
   NODE_VERSION = "24.23.0"
 
+[context.deploy-preview.environment]
+  FEDERATION_AS_REHEARSAL = "fictional-20261129"
+
+[functions.meme-command-as-rehearsal]
+  node_bundler = "esbuild"
+  external_node_modules = ["sharp"]
+  included_files = ["node_modules/@img/sharp-linux-x64/**", "node_modules/@img/sharp-libvips-linux-x64/**"]
+
+[functions.meme-command-as-live-trial]
+  node_bundler = "esbuild"
+  external_node_modules = ["sharp"]
+  included_files = ["node_modules/@img/sharp-linux-x64/**", "node_modules/@img/sharp-libvips-linux-x64/**"]
+
 # ─── Security headers (applied to every response) ───
 [[headers]]
   for = "/*"

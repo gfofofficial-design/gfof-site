@@ -1,0 +1,8 @@
+<form id="meme-command-as-form" method="post" hidden>
+  <h3>Generate an image in Meme Command</h3>
+  <p id="meme-command-as-help" class="help">Describe your image. Generate with AS sends the description to OpenAI. Keep personal information out of your description.</p>
+  <label for="meme-command-as-concept">Meme image idea</label>
+  <textarea id="meme-command-as-concept" name="concept" rows="3" maxlength="500" aria-describedby="meme-command-as-help" required></textarea>
+  <button type="submit" class="creator-primary">Generate with AS</button>
+  <p id="meme-command-as-status" class="status" role="status"></p>
+</form>
