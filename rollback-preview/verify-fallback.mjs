@@ -17,7 +17,7 @@ const base = fileURLToPath(new URL('.', import.meta.url));
 const identityChecks = {
   CONTEXT: process.env.CONTEXT === 'deploy-preview',
   SITE_ID: process.env.SITE_ID === SITE,
-  BRANCH: process.env.BRANCH === BRANCH,
+  HEAD: process.env.HEAD === BRANCH,
   REVIEW_ID: /^[1-9][0-9]*$/.test(process.env.REVIEW_ID ?? ''),
   COMMIT_REF: /^[a-f0-9]{40}$/.test(process.env.COMMIT_REF ?? ''),
 };
