@@ -14,9 +14,15 @@ function requireExact(condition, message) {
 }
 
 const base = fileURLToPath(new URL('.', import.meta.url));
-requireExact(process.env.CONTEXT === 'deploy-preview' && process.env.SITE_ID === SITE
-  && process.env.BRANCH === BRANCH && /^[1-9][0-9]*$/.test(process.env.REVIEW_ID ?? '')
-  && /^[a-f0-9]{40}$/.test(process.env.COMMIT_REF ?? ''), 'Expected the dedicated GFOF pull-request preview.');
+const identityChecks = {
+  CONTEXT: process.env.CONTEXT === 'deploy-preview',
+  SITE_ID: process.env.SITE_ID === SITE,
+  BRANCH: process.env.BRANCH === BRANCH,
+  REVIEW_ID: /^[1-9][0-9]*$/.test(process.env.REVIEW_ID ?? ''),
+  COMMIT_REF: /^[a-f0-9]{40}$/.test(process.env.COMMIT_REF ?? ''),
+};
+const failedChecks = Object.keys(identityChecks).filter((field) => !identityChecks[field]);
+requireExact(failedChecks.length === 0, `Preview identity check failed for ${failedChecks.join(', ')}.`);
 requireExact(realpathSync(process.cwd()) === realpathSync(base), 'Unexpected preview build directory.');
 requireExact(readdirSync(base).sort().join(',') === 'publish,verify-fallback.mjs', 'Unexpected preview source.');
 
