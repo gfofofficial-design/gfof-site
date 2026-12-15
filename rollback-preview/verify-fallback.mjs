@@ -1,0 +1,39 @@
+import { createHash } from 'node:crypto';
+import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const SITE = 'e0aa8628-b13e-4ed3-a0aa-e8aff507454c';
+const BRANCH = 'review/held-beta-rollback-20261215';
+const members = {
+  '404.html': [243, '9c3442d0544769fb483d34bd419f4c76b890ec61f05512fb97282bfb7282f128'],
+  '_headers': [309, '597c4b11208afab6117f7136b494dce844cf78303ca00d30a9912d6cbe6d10f9'],
+};
+
+function requireExact(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+const base = fileURLToPath(new URL('.', import.meta.url));
+requireExact(process.env.CONTEXT === 'deploy-preview' && process.env.SITE_ID === SITE
+  && process.env.BRANCH === BRANCH && /^[1-9][0-9]*$/.test(process.env.REVIEW_ID ?? '')
+  && /^[a-f0-9]{40}$/.test(process.env.COMMIT_REF ?? ''), 'Expected the dedicated GFOF pull-request preview.');
+requireExact(realpathSync(process.cwd()) === realpathSync(base), 'Unexpected preview build directory.');
+requireExact(readdirSync(base).sort().join(',') === 'publish,verify-fallback.mjs', 'Unexpected preview source.');
+
+const output = new URL('./publish/', import.meta.url);
+const outputDirectory = lstatSync(new URL('./publish', import.meta.url));
+requireExact(outputDirectory.isDirectory() && !outputDirectory.isSymbolicLink(), 'Expected a regular publish directory.');
+requireExact(readdirSync(output).sort().join(',') === Object.keys(members).join(','),
+  'Expected exactly 404.html and _headers.');
+
+const verified = {};
+for (const [name, [bytes, sha256]] of Object.entries(members)) {
+  const path = new URL(name, output);
+  const metadata = lstatSync(path);
+  requireExact(metadata.isFile() && metadata.size === bytes, `Unexpected publish file: ${name}`);
+  const digest = createHash('sha256').update(readFileSync(path)).digest('hex');
+  requireExact(digest === sha256, `Publish file changed: ${name}`);
+  verified[name] = { bytes, sha256 };
+}
+
+console.log(JSON.stringify({ state: 'exact_held_rollback_publish_input_verified', files: verified }));
