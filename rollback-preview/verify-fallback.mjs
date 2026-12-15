@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +25,24 @@ const identityChecks = {
 const failedChecks = Object.keys(identityChecks).filter((field) => !identityChecks[field]);
 requireExact(failedChecks.length === 0, `Preview identity check failed for ${failedChecks.join(', ')}.`);
 requireExact(realpathSync(process.cwd()) === realpathSync(base), 'Unexpected preview build directory.');
-requireExact(readdirSync(base).sort().join(',') === 'publish,verify-fallback.mjs', 'Unexpected preview source.');
+
+const expectedSources = [
+  ...Object.keys(members).map((name) => `rollback-preview/publish/${name}`),
+  'rollback-preview/verify-fallback.mjs',
+].sort();
+const sourceTree = spawnSync('git', [
+  'ls-tree', '-r', '-z', '--full-tree', process.env.COMMIT_REF, '--', 'rollback-preview/',
+], { cwd: fileURLToPath(new URL('../', import.meta.url)), encoding: 'utf8', maxBuffer: 16384 });
+requireExact(sourceTree.status === 0, 'Unable to read the preview source commit.');
+const sourcePaths = sourceTree.stdout.split('\0').filter(Boolean)
+  .map((entry) => entry.match(/^100644 blob [a-f0-9]{40}\t(.+)$/)?.[1]).sort();
+requireExact(sourcePaths.length === expectedSources.length
+  && sourcePaths.every((path, index) => path === expectedSources[index]), 'Unexpected tracked preview source.');
+
+const functions = new URL('./no-functions', import.meta.url);
+const functionDirectory = lstatSync(functions, { throwIfNoEntry: false });
+requireExact(!functionDirectory || (functionDirectory.isDirectory() && readdirSync(functions).length === 0),
+  'Expected an empty preview functions directory.');
 
 const output = new URL('./publish/', import.meta.url);
 const outputDirectory = lstatSync(new URL('./publish', import.meta.url));
