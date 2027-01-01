@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'workers/creator-budget-review/**'
+      - 'netlify/lib/creator-*.mjs'
+      - 'lib/alliance-avatar-runtime/creator-png.mjs'
       - 'tests/creator-ai-budget.test.mjs'
       - 'tests/creator-ai-recovery.test.mjs'
       - '.github/workflows/creator-budget-review.yml'
@@ -10,6 +12,8 @@ on:
     branches: [main]
     paths:
       - 'workers/creator-budget-review/**'
+      - 'netlify/lib/creator-*.mjs'
+      - 'lib/alliance-avatar-runtime/creator-png.mjs'
       - 'tests/creator-ai-budget.test.mjs'
       - 'tests/creator-ai-recovery.test.mjs'
       - '.github/workflows/creator-budget-review.yml'
@@ -28,4 +32,6 @@ jobs:
           node-version: '24.22.1'
       - run: node --check workers/creator-budget-review/ledger.mjs
       - run: node --check workers/creator-budget-review/generation-store.mjs
+      - run: node --check workers/creator-budget-review/generation-service.mjs
+      - run: node --check netlify/lib/creator-openai-images.mjs
       - run: node --test tests/creator-ai-budget.test.mjs tests/creator-ai-recovery.test.mjs

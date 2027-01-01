@@ -126,7 +126,7 @@ function imageFixture() {
       pending.push(this);
     }
   };
-  mountMoonEditor(fixture.document);
+  const editor = mountMoonEditor(fixture.document);
   const choose = file => {
     fixture.get('moon-image').files = [file];
     return fixture.get('moon-image').change();
@@ -136,7 +136,7 @@ function imageFixture() {
     return pending.at(-1);
   };
   const encode = () => fixture.encoded.at(-1)(new Blob(['image'],{type:'image/jpeg'}));
-  return {...fixture,pending,choose,opened,encode};
+  return {...fixture,editor,pending,choose,opened,encode};
 }
 
 test('guest images accept supported file headers and reject empty, oversized and disguised files', async () => {
@@ -196,6 +196,27 @@ test('an original guest image can be exported without adding a caption', async (
   f.encode();
   assert.ok(f.get('moon-save').href);
   assert.equal(f.get('moon-image').value,'');
+});
+
+test('a saved generated PNG opens in the same editor and keeps the caption and export options', async () => {
+  const f = imageFixture();
+  f.get('moon-caption').value = 'The crew kept the moon.';
+  f.get('moon-caption').input();
+  const selection = f.editor.useGeneratedImage(pngImageFile(800,600));
+  const image = await f.opened();
+  image.onload();
+  assert.equal(await selection, true);
+  assert.equal(f.get('moon-image-status').textContent, 'Generated image added. Add a caption or save it as it is.');
+  assert.match(f.canvas['aria-label'], /Your generated meme image.*The crew kept the moon/);
+  f.get('moon-format').value = 'square';
+  f.get('moon-format').change();
+  assert.equal(f.canvas.width, f.canvas.height);
+  f.encode();
+  const download = f.get('moon-save').href;
+  assert.ok(download);
+  assert.equal(await f.editor.useGeneratedImage(ownImageFile()), false);
+  assert.equal(f.get('moon-save').href, download);
+  assert.equal(f.get('moon-caption').value, 'The crew kept the moon.');
 });
 
 test('a failed replacement retains the image, caption and prepared download', async () => {

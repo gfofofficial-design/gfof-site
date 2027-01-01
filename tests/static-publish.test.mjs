@@ -125,8 +125,10 @@ async function cliFixture(t,files) {
   return fixture(t,{'scripts/build-static-publish.mjs':script,...files});
 }
 
-function publish(root) {
-  return spawnSync(process.execPath,['scripts/build-static-publish.mjs'],{cwd:root,encoding:'utf8',timeout:5000});
+function publish(root, environment = {}) {
+  return spawnSync(process.execPath, ['scripts/build-static-publish.mjs'], {
+    cwd: root, encoding: 'utf8', timeout: 5000, env: {...process.env, ...environment},
+  });
 }
 
 test('the configured publish command requires the canonical homepage by default',async t=>{
@@ -148,6 +150,46 @@ test('the configured publish command stages the canonical homepage and its media
   assert.equal(result.status,0,result.stderr);
   for(const path of Object.keys(files))assert.deepEqual(await readFile(join(root,'dist',path)),await readFile(join(root,path)));
   assert.equal(await readFile(join(root,'dist/index.html'),'utf8'),files['command-preview.html']);
+});
+
+test('only the #244 rehearsal preview replaces both homepage files and excludes the arrival video', async t => {
+  const worker = 'workers/creator-budget-review/';
+  const video = 'assets/federation/federation-arrival-20261120.mp4';
+  const canonicalHome = `<video autoplay src="/${video}"></video>`;
+  const workerFiles = await Promise.all([
+    'as-rehearsal-home.html', 'stage-as-rehearsal.mjs', 'meme-command-as-form.html',
+    'as-rehearsal-browser.mjs', 'meme-command-as.mjs', 'as-spoken-replay.mjs',
+  ].map(async name => [worker + name, await readFile(new URL(`../${worker}${name}`, import.meta.url))]));
+  const root = await cliFixture(t, {
+    'command-preview.html': canonicalHome,
+    'alliance-wrong-moon.html': `<html><head><title>Meme Command</title><meta content="img-src 'self' blob:; base-uri 'none'"></head><body><summary>AS prompt builder</summary></body></html>`,
+    [video]: 'arrival video fixture',
+    ...Object.fromEntries(workerFiles),
+  });
+  const rehearsal = {CONTEXT: 'deploy-preview', REVIEW_ID: '244', FEDERATION_AS_REHEARSAL: 'fictional-20261129'};
+  const result = publish(root, rehearsal);
+  assert.equal(result.status, 0, result.stderr);
+  const entry = await readFile(join(root, 'dist/index.html'), 'utf8');
+  assert.equal(await readFile(join(root, 'dist/command-preview.html'), 'utf8'), entry);
+  assert.doesNotMatch(entry, /<video|<source|<script|<iframe|\bsrc=|\.mp4/i);
+  await assert.rejects(readFile(join(root, 'dist', video)), {code: 'ENOENT'});
+  for (const scenario of ['before-cutoff', 'after-cutoff']) {
+    const replayPath = `/private/as-rehearsal/spoken/${scenario}/`;
+    assert.ok(entry.includes(`href="${replayPath}"`));
+    const replay = await readFile(join(root, 'dist', replayPath, 'index.html'), 'utf8');
+    assert.ok(replay.includes("connect-src 'none'"));
+    assert.ok(replay.includes(`data-scenario="${scenario}"`));
+  }
+  for (const override of [
+    {CONTEXT: 'production'}, {REVIEW_ID: '245'}, {REVIEW_ID: ''}, {FEDERATION_AS_REHEARSAL: ''},
+  ]) {
+    const other = publish(root, {...rehearsal, ...override});
+    assert.equal(other.status, 0, other.stderr);
+    assert.equal(await readFile(join(root, 'dist/index.html'), 'utf8'), canonicalHome);
+    assert.equal(await readFile(join(root, 'dist/command-preview.html'), 'utf8'), canonicalHome);
+    assert.equal(await readFile(join(root, 'dist', video), 'utf8'), 'arrival video fixture');
+    await assert.rejects(readdir(join(root, 'dist/private/as-rehearsal')), {code: 'ENOENT'});
+  }
 });
 
 test('the legacy root worker is published alongside the app worker while other root scripts stay private', async t => {

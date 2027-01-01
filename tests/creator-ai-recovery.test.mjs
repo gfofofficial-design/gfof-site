@@ -1,11 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
+import {createHash} from 'node:crypto';
 import {Worker} from 'node:worker_threads';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {CreatorGenerationStore} from '../workers/creator-budget-review/generation-store.mjs';
+import {createCreatorGenerationService} from '../workers/creator-budget-review/generation-service.mjs';
+import {CreatorPrivateImageStore} from '../workers/creator-budget-review/private-image-store.mjs';
+import {createOpenAiImageAdapter} from '../netlify/lib/creator-openai-images.mjs';
+import {createCreatorPrivatePreview} from '../netlify/lib/creator-private-preview.mjs';
 
 function fixture(path=':memory:') {
   const db=new DatabaseSync(path);db.exec('PRAGMA busy_timeout=10000');db.exec('PRAGMA foreign_keys=ON');
@@ -168,4 +173,490 @@ test('twelve independent SQLite claimants receive one dispatch permission',{time
     assert.equal(results.filter(r=>r.dispatch).length,1);
     assert.equal(results.filter(r=>r.state==='dispatched').length,11);
   }finally{await Promise.all(workers.map(w=>w.terminate()));rmSync(dir,{recursive:true,force:true});}
+});
+
+const creatorRequest = {
+  intent: '00000000-0000-4000-8000-000000000001',
+  prompt: 'A fictional space pilot playing chess.\nUse original artwork.',
+};
+
+function generationServiceFixture(t) {
+  const storage = fixture();
+  t.after(() => storage.db.close());
+  const store = new CreatorGenerationStore(storage);
+  const member = {
+    creatorAllowed: true, actor: hex(201), session: hex(202), expiresAt: options.now + 90_000,
+  };
+  const sessions = new Map([
+    ['member', member],
+    ['other', {...member, actor: hex(301), session: hex(302)}],
+  ]);
+  const state = {
+    now: options.now,
+    policy: {enabled: true, profile: hex(401), maxMicrodollars: 1_000_000, expiresAt: options.now + 90_000},
+    sends: [],
+    verifySession(evidence) {return sessions.get(evidence);},
+    dispatch({attempt}) {return {attempt, resultRef: hex(501)};},
+    verifyReceipt(reply, context) {
+      if (reply?.attempt === context.attempt && reply.resultRef) {
+        return {outcome: 'succeeded', resultRef: reply.resultRef};
+      }
+      return null;
+    },
+  };
+  const service = createCreatorGenerationService({
+    store, clock: () => state.now,
+    verifySession: evidence => state.verifySession(evidence),
+    readPolicy: () => state.policy,
+    sendImage(input) {state.sends.push(input);return state.dispatch(input);},
+    verifyReceipt: (reply, context) => state.verifyReceipt(reply, context),
+  });
+  return {service, store, sessions, state, db: storage.db};
+}
+
+async function preparedRequest(service) {
+  const brief = await service.prepare(creatorRequest, 'member');
+  assert.equal(brief.state, 'reserved');
+  assert.equal(brief.dispatch, false);
+  return {...creatorRequest, requestDigest: brief.requestDigest};
+}
+
+const statusRequest = ({intent, requestDigest}) => ({intent, requestDigest});
+
+test('image preparation requires an active member and a current approved cost before reserving', async t => {
+  const {service, db, state} = generationServiceFixture(t);
+  assert.equal((await service.prepare(creatorRequest, 'guest')).reason, 'refused');
+  assert.equal((await service.prepare({...creatorRequest, actor: hex(201)}, 'member')).reason, 'invalid');
+  assert.equal((await service.prepare({...creatorRequest, prompt: '🌙'.repeat(1001)}, 'member')).reason, 'invalid');
+  const policy = state.policy;
+  for (const override of [
+    {enabled: false}, {enabled: 'true'}, {maxMicrodollars: null},
+    {maxMicrodollars: 5_000_001}, {expiresAt: state.now}, {profile: 'model-name'},
+  ]) {
+    state.policy = {...policy, ...override};
+    assert.equal((await service.prepare(creatorRequest, 'member')).reason, 'disabled');
+  }
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM creator_budget_intents').get().n, 0);
+  assert.equal(state.sends.length, 0);
+});
+
+test('image requests bind the member, prompt and reviewed policy to the reservation', async t => {
+  const {service, db, state} = generationServiceFixture(t);
+  const prepared = await preparedRequest(service);
+  assert.equal(state.sends.length, 0);
+  assert.equal((await service.generate({...prepared, prompt: 'A different image'}, 'member')).reason, 'request_changed');
+  assert.equal((await service.generate(prepared, 'other')).reason, 'request_changed');
+  assert.equal((await service.status(statusRequest(prepared), 'other')).reason, 'refused');
+  state.policy.maxMicrodollars++;
+  assert.equal((await service.generate(prepared, 'member')).reason, 'request_changed');
+  assert.equal(state.sends.length, 0);
+  assert.equal(db.prepare('SELECT SUM(reserved) AS n FROM creator_budget_intents').get().n, 1_000_000);
+});
+
+test('repeated image clicks send once and later return the privately verified result', {timeout:5000}, async t => {
+  const {service, db, state} = generationServiceFixture(t);
+  const prepared = await preparedRequest(service);
+  const sent = Promise.withResolvers();
+  const reply = Promise.withResolvers();
+  state.dispatch = input => {sent.resolve(input);return reply.promise;};
+  const clicks = Array.from({length:8}, () => service.generate(prepared, 'member'));
+  const outbound = await sent.promise;
+  assert.deepEqual(Object.keys(outbound).sort(), ['attempt','profile','prompt']);
+  assert.equal(outbound.prompt, creatorRequest.prompt);
+  assert.equal(outbound.profile, state.policy.profile);
+  reply.resolve({attempt: outbound.attempt, resultRef: hex(501)});
+  const outcomes = await Promise.all(clicks);
+  assert.equal(state.sends.length, 1);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM creator_budget_intents').get().n, 1);
+  assert.ok(outcomes.some(result => result.state === 'succeeded' && result.resultRef === hex(501)));
+  assert.ok(outcomes.every(result => result.dispatch === false));
+  state.policy.enabled = false;
+  assert.equal((await service.status(statusRequest(prepared), 'member')).resultRef, hex(501));
+  assert.equal((await service.status(statusRequest(prepared), 'other')).reason, 'refused');
+});
+
+test('the image send rechecks the session and the claim deadline', async t => {
+  const {service, state, sessions} = generationServiceFixture(t);
+  const prepared = await preparedRequest(service);
+  const original = sessions.get('member');
+  let verified = 0;
+  state.verifySession = evidence => ++verified === 1 ? original : null;
+  assert.equal((await service.generate(prepared, 'member')).reason, 'refused');
+  state.verifySession = evidence => sessions.get(evidence);
+  state.now += 30_000;
+  const expired = await service.generate(prepared, 'member');
+  assert.equal(expired.state, 'expired');
+  assert.equal(state.sends.length, 0);
+});
+
+test('a policy switch at the outbound boundary blocks the claimed image and keeps its charge', async t => {
+  const {service, store, state, db} = generationServiceFixture(t);
+  const prepared = await preparedRequest(service);
+  const claim = store.claim.bind(store);
+  store.claim = (...args) => {
+    const result = claim(...args);
+    assert.equal(result.dispatch, true);
+    state.policy.enabled = false;
+    return result;
+  };
+  assert.equal((await service.generate(prepared, 'member')).state, 'failed');
+  assert.equal(state.sends.length, 0);
+  assert.equal(db.prepare('SELECT SUM(reserved) AS n FROM creator_budget_intents').get().n, 1_000_000);
+  assert.equal((await service.status(statusRequest(prepared), 'member')).state, 'failed');
+});
+
+test('a claim that expires before the send never starts a provider request', async t => {
+  const {service, store, state} = generationServiceFixture(t);
+  const prepared = await preparedRequest(service);
+  const claim = store.claim.bind(store);
+  store.claim = (...args) => {
+    const result = claim(...args);
+    state.now = Date.parse(result.expiresAt);
+    return result;
+  };
+  assert.equal((await service.generate(prepared, 'member')).state, 'failed');
+  assert.equal(state.sends.length, 0);
+});
+
+test('a lost provider reply remains uncertain and a repeated click cannot send again', async t => {
+  const {service, state} = generationServiceFixture(t);
+  const prepared = await preparedRequest(service);
+  state.dispatch = async () => {throw new Error('Fictional connection loss');};
+  assert.equal((await service.generate(prepared, 'member')).state, 'uncertain');
+  assert.equal((await service.generate(prepared, 'member')).state, 'uncertain');
+  assert.equal((await service.status(statusRequest(prepared), 'member')).state, 'uncertain');
+  assert.equal(state.sends.length, 1);
+});
+
+test('an invalid receipt cannot expose its contents or become a successful result', async t => {
+  const {service, state} = generationServiceFixture(t);
+  const prepared = await preparedRequest(service);
+  state.dispatch = ({attempt}) => ({attempt, resultRef:'https://example.invalid/private'});
+  const result = await service.generate(prepared, 'member');
+  assert.equal(result.state, 'uncertain');
+  assert.equal(result.resultRef, undefined);
+  assert.equal(state.sends.length, 1);
+});
+
+test('a revoked session cannot receive a result that finishes later', async t => {
+  const {service, state, sessions} = generationServiceFixture(t);
+  const prepared = await preparedRequest(service);
+  const member = sessions.get('member');
+  state.dispatch = ({attempt}) => {
+    sessions.delete('member');
+    return {attempt, resultRef: hex(501)};
+  };
+  assert.equal((await service.generate(prepared, 'member')).reason, 'refused');
+  assert.equal((await service.status(statusRequest(prepared), 'member')).reason, 'refused');
+  sessions.set('new-login', {...member, session: hex(203)});
+  assert.equal((await service.status(statusRequest(prepared), 'new-login')).resultRef, hex(501));
+  assert.equal(state.sends.length, 1);
+});
+
+const testImage = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADUlEQVQImWMQjG34DwADXwHuQa7szAAAAABJRU5ErkJggg==';
+const imageSettings = {
+  model:'fixture-image-model', size:'1x1', quality:'low', maxMicrodollars:100_000, expiresAt:options.now+90_000,
+};
+function imageReply(data = [{b64_json:testImage}], headers = {'x-request-id':'req_fixtureimage'}) {
+  return Response.json({data}, {headers});
+}
+
+function openAiServiceFixture(t, overrides = {}) {
+  const storage = fixture();
+  t.after(() => storage.db.close());
+  const sends = [], saved = [];
+  const member = {creatorAllowed:true, actor:hex(601), session:hex(602), expiresAt:options.now+90_000};
+  const adapter = createOpenAiImageAdapter({
+    settings:{...imageSettings, ...overrides.settings}, apiKey:'fixture-private-token', clock:()=>options.now,
+    fetcher(url, init) {
+      sends.push({url, init});
+      return overrides.fetcher ? overrides.fetcher(url, init) : imageReply();
+    },
+    async normalizePng(bytes) {return bytes;},
+    async savePrivatePng(input) {
+      saved.push(input);
+      const {actor, intent, digest, attempt, sha256} = input;
+      return {actor, intent, digest, attempt, sha256, persisted:true, resultRef:hex(603), ...overrides.receipt};
+    },
+  });
+  const service = createCreatorGenerationService({
+    store:new CreatorGenerationStore(storage), clock:()=>options.now,
+    verifySession:evidence=>evidence==='member' ? member : null,
+    readPolicy:()=>({...adapter.pricing, enabled:true}),
+    sendImage:adapter.sendImage, verifyReceipt:adapter.verifyReceipt,
+  });
+  return {service, sends, saved};
+}
+
+test('one priced OpenAI image request stores a verified private result and survives a replay', async t => {
+  const {service, sends, saved} = openAiServiceFixture(t);
+  const prepared = await preparedRequest(service);
+  assert.equal(sends.length, 0);
+  const results = await Promise.all([service.generate(prepared, 'member'), service.generate(prepared, 'member')]);
+  assert.equal(sends.length, 1);
+  const [{url, init}] = sends;
+  assert.equal(url, 'https://api.openai.com/v1/images/generations');
+  assert.equal(init.method, 'POST');
+  assert.equal(init.redirect, 'error');
+  assert.equal(init.headers.Authorization, 'Bearer fixture-private-token');
+  assert.deepEqual(JSON.parse(init.body), {
+    model:imageSettings.model, size:'1x1', quality:'low', n:1, output_format:'png', prompt:creatorRequest.prompt,
+  });
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].actor, hex(601));
+  assert.equal(saved[0].attempt, init.headers['X-Client-Request-Id']);
+  assert.equal(saved[0].type, 'image/png');
+  assert.equal(saved[0].providerRequestId, 'req_fixtureimage');
+  assert.deepEqual(saved[0].bytes, Buffer.from(testImage, 'base64'));
+  assert.ok(results.some(result => result.state === 'succeeded' && result.resultRef === hex(603)));
+  const lookup = await service.status(statusRequest(prepared), 'member');
+  assert.equal(lookup.resultRef, hex(603));
+  assert.equal(JSON.stringify(lookup).includes(testImage), false);
+});
+
+test('wrong image shape, unavailable request evidence and unsafe bytes never reach private storage', async t => {
+  const scenarios = [
+    ['only a URL', () => imageReply([{url:'https://example.invalid/image'}])],
+    ['multiple images', () => imageReply([{b64_json:testImage}, {b64_json:testImage}])],
+    ['missing receipt identifier', () => imageReply(undefined, {})],
+    ['malformed bytes', () => imageReply([{b64_json:'YWJjZA=='}])],
+    ['oversized response', () => new Response(' '.repeat(6 * 1024 * 1024))],
+    ['rate limited', () => Response.json({error:{code:'rate_limit'}}, {status:429})],
+    ['redirected', () => new Response(null, {status:307, headers:{Location:'https://example.invalid'}})],
+  ];
+  for (const [name, fetcher] of scenarios) {
+    await t.test(name, async fixture => {
+      const {service, sends, saved} = openAiServiceFixture(fixture, {fetcher});
+      const prepared = await preparedRequest(service);
+      assert.equal((await service.generate(prepared, 'member')).state, 'uncertain');
+      assert.equal(sends.length, 1);
+      assert.equal(saved.length, 0);
+    });
+  }
+});
+
+test('a reply with dimensions outside the priced profile cannot be stored', async t => {
+  const {service, sends, saved} = openAiServiceFixture(t, {settings:{size:'2x1'}});
+  const prepared = await preparedRequest(service);
+  assert.equal((await service.generate(prepared, 'member')).state, 'uncertain');
+  assert.equal(sends.length, 1);
+  assert.equal(saved.length, 0);
+});
+
+test('private storage acknowledgement must match the original image and member', async t => {
+  const {service, saved} = openAiServiceFixture(t, {receipt:{actor:hex(999)}});
+  const prepared = await preparedRequest(service);
+  const result = await service.generate(prepared, 'member');
+  assert.equal(result.state, 'uncertain');
+  assert.equal(result.resultRef, undefined);
+  assert.equal(saved.length, 1);
+});
+
+test('one provider timeout preserves uncertainty without another dispatch', async t => {
+  const {service, sends, saved} = openAiServiceFixture(t, {
+    settings:{timeoutMs:10},
+    fetcher:()=>new Promise(()=>{}),
+  });
+  const prepared = await preparedRequest(service);
+  assert.equal((await service.generate(prepared, 'member')).state, 'uncertain');
+  assert.equal((await service.generate(prepared, 'member')).state, 'uncertain');
+  assert.equal(sends.length, 1);
+  assert.equal(saved.length, 0);
+});
+
+function privatePreviewFixture(t, {durable = false} = {}) {
+  const directory = durable ? mkdtempSync(join(tmpdir(), 'meme-command-preview-')) : null;
+  const path = directory ? join(directory, 'ledger.sqlite') : ':memory:';
+  const calls = [];
+  const member = {creatorAllowed: true, actor: hex(801), session: hex(802), expiresAt: options.now + 90_000};
+  const sessions = new Map([['member', member], ['other member', {...member, actor: hex(803), session: hex(804)}]]);
+  const state = {now: options.now, enabled: true, results: {prompt: false, image: false}};
+  const usage = {input_tokens: 35, input_tokens_details: {text_tokens: 35, image_tokens: 0},
+    output_tokens: 500, total_tokens: 535};
+  state.usage = usage;
+  let storage = fixture(path);
+  t.after(() => {
+    storage.db.close();
+    if (directory) rmSync(directory, {recursive: true, force: true});
+  });
+  function open() {
+    return createCreatorPrivatePreview({storage, scope: {...creatorRequest, actor: member.actor},
+      clock: () => state.now, retentionMs: 10_000, isEnabled: () => state.enabled,
+      verifySession(evidence) {
+        state.onSession?.();
+        return sessions.get(evidence);
+      },
+      settings: {...imageSettings, complexity: 'low', usageRates: {textInput: 5, imageOutput: 30}},
+      apiKey: 'fixture-private-token', normalizePng: bytes => bytes,
+      fetcher(url, init) {
+        assert.equal(init.redirect, 'error');
+        const body = JSON.parse(init.body);
+        if (url === 'https://api.openai.com/v1/moderations') {
+          assert.equal(body.model, 'omni-moderation-2024-09-26');
+          const stage = typeof body.input === 'string' ? 'prompt' : 'image';
+          assert.deepEqual(body.input, stage === 'prompt' ? creatorRequest.prompt : [
+            {type: 'image_url', image_url: {url: 'data:image/png;base64,' + testImage}},
+          ]);
+          calls.push(stage);
+          if (stage === 'prompt') state.afterPrompt?.();
+          return Response.json({model: body.model, results: [{flagged: state.results[stage]}]});
+        }
+        assert.equal(url, 'https://api.openai.com/v1/images/generations');
+        assert.equal(body.complexity, 'low');
+        assert.equal(Object.hasOwn(body, 'safety_identifier'), false);
+        calls.push('generate');
+        return Response.json({data: [{b64_json: testImage}], usage: state.usage}, {
+          headers: {'x-request-id': 'req_fixturepreview'},
+        });
+      },
+    });
+  }
+  return {preview: open(), calls, state, sessions, get db() { return storage.db; },
+    purge(resultRef) {
+      return new CreatorPrivateImageStore(new CreatorGenerationStore(storage), {
+        retentionMs: 10_000, clock: () => state.now,
+      }).purgeExpired(resultRef);
+    },
+    reopen() {
+      storage.db.close();
+      storage = fixture(path);
+      return open();
+    },
+  };
+}
+
+test('one approved preview survives reopening and delivers only to the signed-in owner until expiry', async t => {
+  const run = privatePreviewFixture(t, {durable: true});
+  const {preview, calls, state, sessions} = run;
+  assert.equal((await preview.prepare(creatorRequest, 'other member')).reason, 'refused');
+  assert.equal((await preview.prepare({...creatorRequest, prompt: 'Another prompt'}, 'member')).reason, 'refused');
+  const prepared = await preparedRequest(preview);
+  assert.deepEqual(calls, []);
+  const outcomes = await Promise.all(Array.from({length: 8}, () => preview.generate(prepared, 'member')));
+  const completed = outcomes.find(result => result.state === 'succeeded');
+  assert.ok(completed);
+  assert.deepEqual(calls, ['prompt', 'generate', 'image']);
+  assert.equal(run.db.prepare('SELECT reported_usd_micros FROM creator_private_images').get().reported_usd_micros, 15_175);
+  assert.equal(run.purge(completed.resultRef), false);
+
+  const reopened = run.reopen();
+  const request = statusRequest(prepared);
+  assert.equal((await reopened.generate(prepared, 'member')).resultRef, completed.resultRef);
+  assert.equal((await reopened.readImage(request, 'other member')).status, 404);
+  assert.equal((await reopened.readImage({...request, resultRef: completed.resultRef}, 'member')).status, 404);
+  const owner = await reopened.readImage(request, 'member');
+  assert.equal(owner.headers.get('Cache-Control'), 'private, no-store');
+  assert.equal(owner.headers.get('Content-Type'), 'image/png');
+  assert.deepEqual(Buffer.from(await owner.arrayBuffer()), Buffer.from(testImage, 'base64'));
+  state.enabled = false;
+  assert.equal((await reopened.readImage(request, 'member')).status, 404);
+  state.enabled = true;
+  const member = sessions.get('member');
+  sessions.delete('member');
+  assert.equal((await reopened.readImage(request, 'member')).status, 404);
+  sessions.set('member', member);
+  state.now += 10_000;
+  assert.equal((await reopened.readImage(request, 'member')).status, 404);
+  assert.equal(run.purge(completed.resultRef), true);
+  assert.equal(run.db.prepare('SELECT COUNT(*) AS n FROM creator_private_image_chunks').get().n, 0);
+  assert.deepEqual(calls, ['prompt', 'generate', 'image']);
+});
+
+test('moderation and a fresh permission check gate the only paid attempt and private attachment', async t => {
+  const scenarios = [
+    ['blocked prompt', run => {run.state.results.prompt = true;}, ['prompt'], 'failed'],
+    ['unproved prompt', run => {run.state.results.prompt = undefined;}, ['prompt'], 'failed'],
+    ['revoked after prompt', run => {run.state.afterPrompt = () => run.sessions.delete('member');}, ['prompt'], undefined],
+    ['claim expired after prompt', run => {run.state.afterPrompt = () => {run.state.now += 30_000;};}, ['prompt'], 'failed'],
+    ['disabled after prompt', run => {run.state.afterPrompt = () => {run.state.enabled = false;};}, ['prompt'], 'failed'],
+    ['blocked image', run => {run.state.results.image = true;}, ['prompt', 'generate', 'image'], 'failed'],
+    ['unproved image', run => {run.state.results.image = null;}, ['prompt', 'generate', 'image'], 'uncertain'],
+    ['unproved usage', run => {run.state.usage = undefined;}, ['prompt', 'generate'], 'uncertain'],
+    ['usage above reservation', run => {
+      run.state.usage = {...run.state.usage, output_tokens: 4_000, total_tokens: 4_035};
+    }, ['prompt', 'generate'], 'uncertain'],
+  ];
+  for (const [label, arrange, calls, state] of scenarios) {
+    await t.test(label, async child => {
+      const run = privatePreviewFixture(child);
+      const prepared = await preparedRequest(run.preview);
+      arrange(run);
+      assert.equal((await run.preview.generate(prepared, 'member')).state, state);
+      await run.preview.generate(prepared, 'member');
+      assert.deepEqual(run.calls, calls);
+      assert.equal(run.db.prepare('SELECT COUNT(*) AS n FROM creator_private_images').get().n, 0);
+    });
+  }
+});
+
+test('expiry during a private attachment read discards the loaded bytes', async t => {
+  const run = privatePreviewFixture(t);
+  const prepared = await preparedRequest(run.preview);
+  assert.equal((await run.preview.generate(prepared, 'member')).state, 'succeeded');
+  let checks = 0;
+  run.state.onSession = () => {
+    if (++checks === 3) run.state.now += 10_000;
+  };
+  const response = await run.preview.readImage(statusRequest(prepared), 'member');
+  assert.equal(response.status, 404);
+  assert.equal((await response.arrayBuffer()).byteLength, 0);
+});
+
+test('an unconfirmed image result is visible only to the active owner of the matching request', async t => {
+  const run = privatePreviewFixture(t, {durable: true});
+  const prepared = await preparedRequest(run.preview);
+  run.state.usage = undefined;
+  assert.equal((await run.preview.generate(prepared, 'member')).state, 'uncertain');
+  const reopened = run.reopen();
+  const request = statusRequest(prepared);
+  const owner = await reopened.readImage(request, 'member');
+  assert.equal(owner.status, 404);
+  assert.equal(owner.headers.get('X-Federation-Image-Result'), 'unconfirmed');
+  assert.equal(owner.headers.get('Cache-Control'), 'private, no-store');
+  assert.equal((await owner.arrayBuffer()).byteLength, 0);
+  for (const response of [
+    await reopened.readImage(request, 'other member'),
+    await reopened.readImage(request, 'signed out'),
+    await reopened.readImage({...request, requestDigest: hex(900)}, 'member'),
+  ]) {
+    assert.equal(response.status, 404);
+    assert.equal(response.headers.get('X-Federation-Image-Result'), null);
+  }
+  const member = run.sessions.get('member');
+  run.sessions.delete('member');
+  assert.equal((await reopened.readImage(request, 'member')).headers.get('X-Federation-Image-Result'), null);
+  run.sessions.set('member', member);
+  run.state.enabled = false;
+  assert.equal((await reopened.readImage(request, 'member')).headers.get('X-Federation-Image-Result'), null);
+  run.state.enabled = true;
+  // The session can outlive the reviewed price and request window.
+  member.expiresAt = imageSettings.expiresAt + 60_000;
+  run.state.now = imageSettings.expiresAt;
+  assert.equal((await reopened.readImage(request, 'member')).headers.get('X-Federation-Image-Result'), null);
+  assert.deepEqual(run.calls, ['prompt', 'generate']);
+});
+
+test('a partial chunk write rolls back and altered chunks cannot recreate the saved asset', t => {
+  const storage = fixture();
+  t.after(() => storage.db.close());
+  const jobs = new CreatorGenerationStore(storage);
+  const images = new CreatorPrivateImageStore(jobs, {retentionMs: 10_000, clock: () => options.now});
+  const bytes = Buffer.alloc(512 * 1024 + 1, 23);
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const asset = {...claim, bytes, sha256, type: 'image/png', reportedMicrodollars: 15_175};
+  jobs.prepare(priced, options);
+  jobs.claim(claim, options);
+  storage.db.exec(`CREATE TRIGGER fail_second_chunk BEFORE INSERT ON creator_private_image_chunks
+    WHEN new.ordinal = 1 BEGIN SELECT RAISE(ABORT, 'fixture write failure'); END;`);
+  assert.throws(() => images.save(asset), /fixture write failure/);
+  assert.equal(storage.db.prepare('SELECT COUNT(*) AS n FROM creator_private_images').get().n, 0);
+  assert.equal(storage.db.prepare('SELECT COUNT(*) AS n FROM creator_private_image_chunks').get().n, 0);
+  storage.db.exec('DROP TRIGGER fail_second_chunk');
+  const stored = images.save(asset);
+  assert.equal(images.save(asset).resultRef, stored.resultRef);
+  assert.equal(images.load(stored.resultRef), null);
+  jobs.complete({...completed, resultRef: stored.resultRef}, {receiptVerified: true, now: options.now});
+  assert.deepEqual(images.load(stored.resultRef).bytes, bytes);
+  storage.db.prepare('UPDATE creator_private_image_chunks SET payload = ? WHERE ordinal = 1').run(Buffer.from([24]));
+  assert.equal(images.load(stored.resultRef), null);
 });
